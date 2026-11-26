@@ -103,8 +103,6 @@ namespace ShaderOBJ
                 VkShaderStageFlags    next_stage_,
                 std::string           shader_name_,
                 const std::string& path
-                // const VkDescriptorSetLayout *pSetLayouts,
-                // const VkPushConstantRange *  pPushConstantRange)
         )
         {
             device      = device_;
@@ -123,6 +121,8 @@ namespace ShaderOBJ
             vk_shader_create_info.codeSize               = code.size() * sizeof(uint32_t);
             vk_shader_create_info.pCode                  = code.data();
             vk_shader_create_info.pName                  = "main";
+
+            
             vk_shader_create_info.setLayoutCount         = 0;
             vk_shader_create_info.pSetLayouts            = nullptr;
             vk_shader_create_info.pushConstantRangeCount = 0;
@@ -179,6 +179,8 @@ namespace ShaderOBJ
         {
             vk_shader_create_info.pNext = &info;
         }
+
+        
     public:
         static constexpr ShaderType type = Type;
     private:

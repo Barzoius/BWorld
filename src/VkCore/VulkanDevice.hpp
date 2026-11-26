@@ -85,7 +85,6 @@ private:
 
     void pick_device();
     void create_logical_device();
-    void create_queue();
 
     void query_features();
     void enable_features();
@@ -93,7 +92,7 @@ private:
 
     void retrive_device_info();
 
-    VkPhysicalDeviceProperties                  get_device_info()    const;
+    VkPhysicalDeviceProperties get_device_info()    const;
 
 
     void log_device_info() const;
@@ -174,4 +173,5 @@ public:
 
     PFN_vkWriteResourceDescriptorsEXT      vkWriteResourceDescriptorsEXT      = nullptr;
     PFN_vkCmdBindResourceHeapEXT           vkCmdBindResourceHeapEXT           = nullptr;
+    PFN_vkCmdPushDataEXT                   vkCmdPushDataEXT                   = nullptr;
 };

@@ -12,7 +12,6 @@
 
 #include <chrono>
 
-#include "UniformSystem.hpp"
 
 
 #include "Resources/Buffer.hpp"
@@ -37,6 +36,64 @@ void load()
     }
 }
 
+
+void VkRenderer::create_shader_mappings()
+{
+    const uint32_t D = m_heap_manager.m_sizes.buffer_descriptor_size;
+
+    const uint32_t CAMERA_OFFSET = 0;
+    const uint32_t MODEL_OFFSET = D;
+
+    auto& cameraMapping = m_mappings[0];
+
+    cameraMapping = {};
+    cameraMapping.sType =
+        VK_STRUCTURE_TYPE_DESCRIPTOR_SET_AND_BINDING_MAPPING_EXT;
+
+    cameraMapping.descriptorSet = 0;
+    cameraMapping.firstBinding = 0;
+    cameraMapping.bindingCount = 1;
+    cameraMapping.resourceMask =
+        VK_SPIRV_RESOURCE_TYPE_UNIFORM_BUFFER_BIT_EXT;
+
+    cameraMapping.source =
+        VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT;
+
+    cameraMapping.sourceData.constantOffset.heapOffset = CAMERA_OFFSET;
+    cameraMapping.sourceData.constantOffset.heapArrayStride = 0;
+
+
+    auto& modelMapping = m_mappings[1];
+
+    modelMapping = {};
+    modelMapping.sType =
+        VK_STRUCTURE_TYPE_DESCRIPTOR_SET_AND_BINDING_MAPPING_EXT;
+
+    modelMapping.descriptorSet = 1;
+    modelMapping.firstBinding = 0;
+    modelMapping.bindingCount = 1;
+    modelMapping.resourceMask =
+        VK_SPIRV_RESOURCE_TYPE_UNIFORM_BUFFER_BIT_EXT;
+
+    modelMapping.source =
+        VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_PUSH_INDEX_EXT;
+
+    modelMapping.sourceData.pushIndex.heapOffset = MODEL_OFFSET;
+    modelMapping.sourceData.pushIndex.pushOffset = 0;
+    modelMapping.sourceData.pushIndex.heapIndexStride = D;
+    modelMapping.sourceData.pushIndex.heapArrayStride = 0;
+
+
+    TEST_mappingInfo = {};
+
+    TEST_mappingInfo.sType =
+        VK_STRUCTURE_TYPE_SHADER_DESCRIPTOR_SET_AND_BINDING_MAPPING_INFO_EXT;
+
+    TEST_mappingInfo.mappingCount = 2;
+    TEST_mappingInfo.pMappings = m_mappings;
+}
+
+
 void VkRenderer::Initialize(Context& context) 
 {
 
@@ -50,7 +107,7 @@ void VkRenderer::Initialize(Context& context)
         m_vkContext.get_device().get(), 
         VK_SHADER_STAGE_FRAGMENT_BIT, 
         "vertex_1", 
-        "Shaders/base3.vert.spv");
+        "Shaders/base4.vert.spv");
 
     fragment_obj = std::make_unique<ShaderOBJ::Shader<ShaderType::FRAGMENT>>(
         m_vkContext.get_device().get(), 
@@ -58,31 +115,10 @@ void VkRenderer::Initialize(Context& context)
         "fragment_1", 
         "Shaders/base1.frag.spv");  
 
-    VkDescriptorSetAndBindingMappingEXT buff_bind{};
-    buff_bind.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_AND_BINDING_MAPPING_EXT;
-    buff_bind.pNext = nullptr;
-    buff_bind.descriptorSet = 0;
-    buff_bind.firstBinding = 0;
-    buff_bind.bindingCount = 1;
-    buff_bind.resourceMask = VK_SPIRV_RESOURCE_TYPE_UNIFORM_BUFFER_BIT_EXT;
-    buff_bind.source = VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT;
     
+    create_shader_mappings();
 
-
-    buff_bind.sourceData.constantOffset.heapArrayStride =
-        static_cast<uint32_t>(
-            m_heap_manager.m_sizes.buffer_descriptor_size
-        );
-
-    VkShaderDescriptorSetAndBindingMappingInfoEXT mapping_info{};
-    mapping_info.sType =
-        VK_STRUCTURE_TYPE_SHADER_DESCRIPTOR_SET_AND_BINDING_MAPPING_INFO_EXT;
-    mapping_info.pNext = nullptr;
-    mapping_info.mappingCount = 1;
-    mapping_info.pMappings = &buff_bind;
-
-    vertex_obj->set_pNext(mapping_info);
-    fragment_obj->set_pNext(mapping_info);
+    vertex_obj->set_pNext(TEST_mappingInfo);
 
     suite = std::make_unique<ShaderOBJ::ShaderSuite<
             ShaderType::VERTEX,
@@ -90,32 +126,13 @@ void VkRenderer::Initialize(Context& context)
         >>(m_vkContext.get_device(), *vertex_obj, *fragment_obj);
     suite->link();
 
- 
+
    
     create_swapchain();
     
-
-
-  
-    ubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    ubo.proj = glm::perspective(glm::radians(45.0f), swapchain -> get_width() / (float) swapchain -> get_height(), 0.1f, 10.0f);
-    //ubo.proj[1][1] *= -1.0f;
-
-
-    BufferConfig ubo_config(sizeof(ubo));
-    ubo_config
-    .with_debug_name("uniform_buff_1")
-    .with_usage(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | 
-    VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT)
-    .with_vma_flags(VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT).
-    with_sharing_mode(VK_SHARING_MODE_EXCLUSIVE);
-
-    m_uniform_buff_ptr = ubo_config.build_ptr(m_vkContext.get_device());
-    m_uniform_buff_ptr->update(ubo);
-
     
-    m_heap_manager.upload_buffer(m_vkContext.get_device(), m_uniform_buff_ptr);
-
+    create_global_uniforms();
+    create_entity_uniforms();
 
 
     create_sync_resources();
@@ -127,41 +144,12 @@ void VkRenderer::Initialize(Context& context)
 
 void VkRenderer::create_global_uniforms()
 {
-    VkDescriptorSetAndBindingMappingEXT buff_bind{};
-    buff_bind.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_AND_BINDING_MAPPING_EXT;
-    buff_bind.pNext = nullptr;
-    buff_bind.descriptorSet = 0;
-    buff_bind.firstBinding = 0;
-    buff_bind.bindingCount = 1;
-    buff_bind.resourceMask = VK_SPIRV_RESOURCE_TYPE_UNIFORM_BUFFER_BIT_EXT;
-    buff_bind.source = VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT;
+    m_cam_data.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    m_cam_data.proj = glm::perspective(glm::radians(45.0f), swapchain -> get_width() / (float) swapchain -> get_height(), 0.1f, 10.0f);
 
-    VkShaderDescriptorSetAndBindingMappingInfoEXT mapping_info{};
-    mapping_info.sType =
-        VK_STRUCTURE_TYPE_SHADER_DESCRIPTOR_SET_AND_BINDING_MAPPING_INFO_EXT;
-    mapping_info.pNext = nullptr;
-    mapping_info.mappingCount = 1;
-    mapping_info.pMappings = &buff_bind;
-
-    vertex_obj->set_pNext(mapping_info);
-    fragment_obj->set_pNext(mapping_info);
-
-    suite = std::make_unique<ShaderOBJ::ShaderSuite<
-            ShaderType::VERTEX,
-            ShaderType::FRAGMENT
-        >>(m_vkContext.get_device(), *vertex_obj, *fragment_obj);
-    suite->link();
-
-    
-    
-
-    ubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    ubo.proj = glm::perspective(glm::radians(45.0f), swapchain -> get_width() / (float) swapchain -> get_height(), 0.1f, 10.0f);
     //ubo.proj[1][1] *= -1.0f;
 
-
-
-    BufferConfig ubo_config(sizeof(ubo));
+    BufferConfig ubo_config(sizeof(m_cam_data));
     ubo_config
     .with_debug_name("uniform_buff_1")
     .with_usage(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | 
@@ -169,11 +157,41 @@ void VkRenderer::create_global_uniforms()
     .with_vma_flags(VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT).
     with_sharing_mode(VK_SHARING_MODE_EXCLUSIVE);
 
-    m_uniform_buff_ptr = ubo_config.build_ptr(m_vkContext.get_device());
-    m_uniform_buff_ptr->update(ubo);
+    m_camera_ubo = ubo_config.build_ptr(m_vkContext.get_device());
+    m_camera_ubo->update(m_cam_data);
 
     
-    m_heap_manager.upload_buffer(m_vkContext.get_device(), m_uniform_buff_ptr);
+    m_heap_manager.upload_buffer(m_vkContext.get_device(), m_camera_ubo);
+}
+
+void VkRenderer::create_entity_uniforms()
+{
+
+    model_1.model = glm::translate(glm::mat4(1.0f), glm::vec3(-2.0f, 0.0f, 0.0f));
+    model_2.model = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, 0.0f));
+    model_3.model = glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f));
+
+
+    BufferConfig ubo_config(sizeof(model_1));
+    ubo_config
+    .with_debug_name("uniform_buff_1")
+    .with_usage(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | 
+    VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT)
+    .with_vma_flags(VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT).
+    with_sharing_mode(VK_SHARING_MODE_EXCLUSIVE);
+
+    model_buff_1 = ubo_config.build_ptr(m_vkContext.get_device());
+    model_buff_1->update(model_1);
+    m_heap_manager.upload_buffer(m_vkContext.get_device(), model_buff_1);
+
+    model_buff_2 = ubo_config.build_ptr(m_vkContext.get_device());
+    model_buff_2->update(model_2);
+    m_heap_manager.upload_buffer(m_vkContext.get_device(), model_buff_2);
+
+    model_buff_3 = ubo_config.build_ptr(m_vkContext.get_device());
+    model_buff_3->update(model_3);
+    m_heap_manager.upload_buffer(m_vkContext.get_device(), model_buff_3);
+
 }
 
 void VkRenderer::update_global_uniforms()
@@ -289,7 +307,11 @@ void VkRenderer::Shutdown() {
     m_meshes.clear();
 
 
-    m_uniform_buff_ptr.get()->destroy();
+  
+    m_camera_ubo.get()->destroy();
+    model_buff_1.get()->destroy();
+    model_buff_2.get()->destroy();
+    model_buff_3.get()->destroy();
 
     m_heap_manager.m_descHeapResources->destroy();
 
@@ -403,46 +425,10 @@ void VkRenderer::clean_frame_data()
 }
 
 
-void VkRenderer::create_camera_ubo()
-{
-    m_cam_data.view = glm::lookAt(
-        glm::vec3(2.0f, 2.0f, 2.0f),
-        glm::vec3(0.0f, 0.0f, 0.0f),
-        glm::vec3(0.0f, 0.0f, 1.0f)
-    );
-    m_cam_data.proj = glm::perspective(
-        glm::radians(45.0f),
-        swapchain -> get_width() / (float)(swapchain -> get_height()),
-        0.1f,
-        10.0f
-    );
-    m_cam_data.proj[1][1] *= -1.0f;
-
-    BufferConfig cameraConfig(sizeof(CameraUBO));
-    cameraConfig
-    .with_debug_name("camera_ubo")
-    .with_usage(
-        VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |
-        VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT
-    )
-    .with_vma_flags(
-        VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
-        VMA_ALLOCATION_CREATE_MAPPED_BIT
-    )
-    .with_sharing_mode(VK_SHARING_MODE_EXCLUSIVE);
-
-    m_camera_ubo = cameraConfig.build_ptr(m_vkContext.get_device());
-
-    m_camera_ubo->update(m_cam_data);
-
-
-    
-
-}
-
 
 void VkRenderer::render()
 {
+    
     if(m_swapchainRecreation)
     {
         vkDeviceWaitIdle(m_vkContext.get_device().get());
@@ -458,10 +444,8 @@ void VkRenderer::render()
     auto currentTime = std::chrono::high_resolution_clock::now();
     float time = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
 
-    ubo.model = glm::rotate(glm::mat4(1.0f), time * glm::radians(45.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    
-
-    m_uniform_buff_ptr->update(ubo);
+    // ubo.model = glm::rotate(glm::mat4(1.0f), time * glm::radians(45.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    // m_uniform_buff_ptr->update(ubo);
 
     const uint32_t frameDataIndex = currentFrame++ % MAX_FRAMES_IN_FLIGHT;
     const uint64_t signalValue    = nextSignalValue++;
@@ -601,6 +585,8 @@ data.s_buffer.begin_render(renderInfo);
     // Draw
     // --------------------------------------------------
 
+    
+
     VkBindHeapInfoEXT bind_heap_info_res{
         .sType = VK_STRUCTURE_TYPE_BIND_HEAP_INFO_EXT,
         .heapRange{
@@ -610,34 +596,39 @@ data.s_buffer.begin_render(renderInfo);
         .reservedRangeSize = m_heap_manager.m_properties.minResourceHeapReservedRange,
     };
 
-    
+
     m_vkContext.get_device().vkCmdBindResourceHeapEXT(data.s_buffer.get_handle(), &bind_heap_info_res);
 
     suite -> bind(data.s_buffer.get_handle());
 
-    data.s_buffer.bind_vertex_buffers(m_meshes[1].vertex_buffer, 0);
-    data.s_buffer.bind_index_buffers(m_meshes[1].index_buffer);
 
-    vkCmdDrawIndexed(
-        data.s_buffer.get_handle(),
-        m_meshes[1].index_count,
-        1,
-        0,
-        0,
-        0
-    );
+    for(uint32_t i = 0; i < 3; i++)
+    {
+        data.s_buffer.bind_vertex_buffers(m_meshes[i].vertex_buffer, 0);
+        data.s_buffer.bind_index_buffers(m_meshes[i].index_buffer);
 
-    data.s_buffer.bind_vertex_buffers(m_meshes[0].vertex_buffer, 0);
-    data.s_buffer.bind_index_buffers(m_meshes[0].index_buffer);
+        VkPushDataInfoEXT pushInfo{};
 
-    vkCmdDrawIndexed(
-        data.s_buffer.get_handle(),
-        m_meshes[0].index_count,
-        1,
-        0,
-        0,
-        0
-    );
+        pushInfo.sType = VK_STRUCTURE_TYPE_PUSH_DATA_INFO_EXT;
+        pushInfo.offset = 0;
+
+        pushInfo.data.address = &i;
+        pushInfo.data.size = sizeof(uint32_t);
+
+        m_vkContext.get_device().vkCmdPushDataEXT(data.s_buffer.get_handle(), &pushInfo);
+
+        vkCmdDrawIndexed(
+            data.s_buffer.get_handle(),
+            m_meshes[i].index_count,
+            1,
+            0,
+            0,
+            0
+        );
+
+    }
+
+    
 }
 data.s_buffer.end_render();  
 

@@ -297,11 +297,9 @@ void VulkanDevice::enable_features()
 
     m_features.enabled = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-        .pNext = &m_features.enabled12
+        .pNext = &m_features.enabled12,
+        
     };
-
-    m_features.enabled.features.geometryShader     = VK_FALSE;
-    m_features.enabled.features.tessellationShader = VK_FALSE;
 }
 
 bool VulkanDevice::supports_required_features() const
@@ -654,6 +652,7 @@ bool VulkanDevice::load_vk_ext_fns()
     // desc heap
     load(vkWriteResourceDescriptorsEXT,      "vkWriteResourceDescriptorsEXT",      true);
     load(vkCmdBindResourceHeapEXT,           "vkCmdBindResourceHeapEXT",           true);
+    load(vkCmdPushDataEXT,                   "vkCmdPushDataEXT",true);                    
 
     return success;
 

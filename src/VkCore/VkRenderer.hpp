@@ -55,6 +55,10 @@ struct ObjectMODEL
     alignas(16) glm::mat4 model;
 };
 
+struct COLOR
+{
+    alignas(16) glm::vec3 color;
+};
 
 class VkRenderer : public Renderer
 {
@@ -78,11 +82,6 @@ public:
     void render();
     void clean_frame_data();
 
-    void create_global_uniforms();
-    void update_global_uniforms();
-
-    void create_entity_uniforms();
-    void update_entity_unfiorms();
 
     void clean_swapchain_v2();
 
@@ -143,6 +142,28 @@ using present_policy = vk_sync::ImageMem_2
 
 public: // for testing
 
+    void create_shader_mappings();
+    VkDescriptorSetAndBindingMappingEXT m_mappings[2]{};
+    VkShaderDescriptorSetAndBindingMappingInfoEXT TEST_mappingInfo{};
+
+    CameraUBO m_cam_data{};
+    BufferPtr m_camera_ubo;
+
+    ObjectMODEL model_1;
+    BufferPtr model_buff_1;
+
+    ObjectMODEL model_2;
+    BufferPtr model_buff_2;
+
+    ObjectMODEL model_3;
+    BufferPtr model_buff_3;
+
+    void create_global_uniforms();
+    void update_global_uniforms();
+
+    void create_entity_uniforms();
+    void update_entity_unfiorms();
+
     struct GPU_Mesh
     {
         BufferPtr vertex_buffer;
@@ -151,23 +172,46 @@ public: // for testing
 
         ObjectMODEL model;
         BufferPtr model_buff;
+
+        COLOR color1 = {glm::vec3(0.23, 1.0, 0.45)};
+
+        COLOR color2 = {glm::vec3(1.0, 0.51, 0.15)};
+
+        
+        struct Material
+        {
+            std::shared_ptr<ShaderOBJ::ShaderSuite<
+                ShaderType::VERTEX,
+                ShaderType::FRAGMENT>> suite;
+            
+            struct MaterialProperties
+            {
+                glm::vec4 albedoColor = glm::vec4(1.0f);
+                
+                float roughness = 0.5f;
+                float metallic = 0.0f;
+                float specular = 0.5f;
+            }properties;
+            // struct MaterialResources
+            // {
+            //     Texture* albedoMap = nullptr;
+            //     Texture* normalMap = nullptr;
+            //     Texture* metallicRoughnessMap = nullptr;
+            // }textures;
+        } material;
+    
     };
     std::vector<RenderObject> m_render_objects;
     std::vector<GPU_Mesh> m_meshes;
 
-    CameraUBO m_cam_data{};
-    BufferPtr m_camera_ubo;
 
-    void create_camera_ubo();
     
     std::unique_ptr<ShaderOBJ::Shader<ShaderType::VERTEX> >   vertex_obj;
-        std::unique_ptr<ShaderOBJ::Shader<ShaderType::FRAGMENT> > fragment_obj;
-        std::unique_ptr<
-            ShaderOBJ::ShaderSuite<
+    std::unique_ptr<ShaderOBJ::Shader<ShaderType::FRAGMENT> > fragment_obj;
+    
+    std::unique_ptr< ShaderOBJ::ShaderSuite<
                 ShaderType::VERTEX,
-                ShaderType::FRAGMENT
-            >
-        > suite;
+                ShaderType::FRAGMENT>> suite;
 
     VkDescHeapMng m_heap_manager;
 

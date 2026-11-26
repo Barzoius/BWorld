@@ -150,6 +150,8 @@ public:
     BufferPtr m_descHeapSamplers;
 
     uint32_t m_nextBufferOffset  = 0;
+    uint32_t m_nextImageOffset   = 0;
+    
     uint32_t m_nextSamplerOffset = 0;
 
 
