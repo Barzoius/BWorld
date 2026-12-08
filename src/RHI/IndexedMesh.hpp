@@ -23,3 +23,9 @@ public:
     DVS::VertexBuffer m_vertices; 
     std::vector<unsigned short> m_indices;
 };
+
+
+class Mesh
+{
+
+};

@@ -4,6 +4,7 @@
 #include "Image.hpp"
 #include "VkLog.hpp"
 
+
 class ImageView : public VkResource<VkImageView>
 {
 private:
@@ -23,12 +24,15 @@ public:
     void set_image(Image &image);
     
     VkFormat                 get_format()             const;
+    VkImageViewType          get_type()               const;
     VkImageSubresourceRange  get_subresource_range()  const;
     VkImageSubresourceLayers get_subresource_layers() const;
     const Image &            get_image()              const;
+    
 private:
     Image*                  m_image{};
     VkFormat                m_format;
+    VkImageViewType         m_type;
     VkImageSubresourceRange m_subresource_range;
 };
 
@@ -39,6 +43,7 @@ uint32_t mip_level, uint32_t array_layer, uint32_t n_mip_levels, uint32_t n_arra
     if(format == VK_FORMAT_UNDEFINED)
         this->m_format = format = m_image->get_format();
 
+    m_type                             = type;
     m_subresource_range.baseMipLevel   = mip_level;
     m_subresource_range.baseArrayLayer = array_layer;
     m_subresource_range.levelCount     = n_mip_levels   == 0 ? 
@@ -94,6 +99,11 @@ void ImageView::set_image(Image &img)
 VkFormat ImageView::get_format() const
 {
 	return m_format;
+}
+
+VkImageViewType ImageView::get_type() const
+{
+    return m_type;
 }
 
 VkImageSubresourceRange ImageView::get_subresource_range() const

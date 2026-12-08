@@ -52,6 +52,19 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 )
 
 
+
+
+set(ASSET_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/Media")
+set(ASSET_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/Media")
+
+add_custom_target(copy_assets ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${ASSET_SRC_DIR}"
+            "${ASSET_OUT_DIR}"
+    COMMENT "Copying assets..."
+)
+
+
 #----------------------------[SHADER_COMPILATION]-----------------------------#  
 
 set(SHADER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/Shaders")
@@ -101,4 +114,5 @@ add_custom_target(compile_shaders ALL
     DEPENDS ${COMPILED_SHADERS}
     COMMENT "Building all Vulkan shaders"
 )
+
 

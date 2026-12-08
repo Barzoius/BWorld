@@ -84,14 +84,31 @@ void Window::s_keyboard_callback(GLFWwindow* window, int key, int scancode, int 
 
 void Window::s_mouse_move_callback(GLFWwindow* window, double x_pos, double y_pos)
 {
-    Window* win = static_cast<Window*>(glfwGetWindowUserPointer(window));
+    Window* win = static_cast<Window*>(
+        glfwGetWindowUserPointer(window)
+    );
+
     if (!win) return;
 
-    Mouse& mouse = win->mouse;
+    static double lastX = 0.0;
+    static double lastY = 0.0;
+    static bool firstMouse = true;
 
-    mouse.on_mouse_move(static_cast<int>(x_pos),
-                        static_cast<int>(y_pos));
+    if (firstMouse)
+    {
+        lastX = x_pos;
+        lastY = y_pos;
+        firstMouse = false;
+        return;
+    }
 
+    int dx = static_cast<int>(x_pos - lastX);
+    int dy = static_cast<int>(y_pos - lastY);
+
+    lastX = x_pos;
+    lastY = y_pos;
+
+    win->mouse.on_raw_delta(dx, dy);
 }
 
 void Window::s_mouse_buttons_callback(GLFWwindow* window, int button, int action, int mods)

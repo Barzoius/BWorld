@@ -20,7 +20,7 @@ public:
     VkContext& operator=(const VkContext&) = delete;
 
     void Initialize(const std::vector<const char*>&, const SurfaceInfo&, const Resolution&) override;
-    void Destroy() override;
+    void Destroy() override; 
 
     [[nodiscard]] const VulkanDevice&        get_device()         const { return m_device; }
     [[nodiscard]]       VulkanDevice&        get_device()               { return m_device; }
@@ -32,6 +32,7 @@ public:
 
 
     System              transfer_sys{};
+    System              graphics_sys{};
 private:
     Instance            m_instance;
     VulkanDevice        m_device;

@@ -11,6 +11,8 @@ VulkanDevice::~VulkanDevice() = default;
 void VulkanDevice::Destroy()
 {
     vkDestroyCommandPool(handle, m_transferCommandPool, nullptr); 
+    vkDestroyCommandPool(handle, m_graphicsCommandPool, nullptr); 
+
     if(handle != VK_NULL_HANDLE) 
     {
         vkDeviceWaitIdle(handle);
@@ -31,6 +33,8 @@ void VulkanDevice::Initialize()
     create_logical_device();
 
     init_tranfer_command_pool();
+    init_graphics_command_pool();
+
 }
 
 
@@ -407,6 +411,19 @@ void VulkanDevice::init_tranfer_command_pool()
     "failed to create command pool for transfer operations!");
 }
 
+void VulkanDevice::init_graphics_command_pool()
+{
+    vkutil::QueueFamilyIndices queueFamilyIndices = indices;
+    VkCommandPoolCreateInfo poolInfo
+    {
+        .sType            = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+        .queueFamilyIndex = queueFamilyIndices.s_graphics.value()
+    };
+
+    VK_ASSERT_MSG(vkCreateCommandPool(handle, &poolInfo, nullptr, &m_graphicsCommandPool),
+    "failed to create command pool for transfer operations!");
+}
+
 VkCommandPool VulkanDevice::create_cmd_pool(VkCommandPoolCreateInfo info)
 {
     VkCommandPool pool;
@@ -651,6 +668,7 @@ bool VulkanDevice::load_vk_ext_fns()
 
     // desc heap
     load(vkWriteResourceDescriptorsEXT,      "vkWriteResourceDescriptorsEXT",      true);
+    load(vkWriteSamplerDescriptorsEXT,       "vkWriteSamplerDescriptorsEXT",       true);
     load(vkCmdBindResourceHeapEXT,           "vkCmdBindResourceHeapEXT",           true);
     load(vkCmdPushDataEXT,                   "vkCmdPushDataEXT",true);                    
 

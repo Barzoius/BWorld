@@ -1,8 +1,11 @@
 #pragma once
 
 #include "Resources/Buffer.hpp"
+
 #include "Resources/Image.hpp" 
 #include "Resources/Sampler.hpp"
+
+// #include "Resources/ImageView.hpp"
 
 
 class VulkanDevice;
@@ -117,14 +120,86 @@ public:
 
     }
 
-    void upload_image(VulkanDevice& dev)
-    {
+    // uint32_t upload_image(VulkanDevice& dev, ImagePtr& img, ImageView& view)
+    // {
+    //     std::unordered_set<ImageView*> set = img->get_views();
+    //     ImageView* first = *set.begin();
+        
 
-    }
+    //     const uint32_t offset = m_sizes.image_heap_offset + m_nextImageOffset;
 
-    void upload_sampler(VulkanDevice& dev, Sampler sampler)
+    //     VkImageViewCreateInfo image_view_ci
+    //     {
+    //         .sType            = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+    //         .image            = img->get_handle(),
+    //         .viewType         = first->get_type(),
+    //         .format           = first->get_format(),
+    //         .subresourceRange = first->get_subresource_range()
+    //     };
+
+    //     VkImageDescriptorInfoEXT image_descriptor_info
+    //     {
+    //         .sType  = VK_STRUCTURE_TYPE_IMAGE_DESCRIPTOR_INFO_EXT,
+    //         .pView  = &image_view_ci,
+    //         .layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+    //     };
+
+    //     VkResourceDescriptorInfoEXT image_resource_desc
+    //     {
+    //         .sType = VK_STRUCTURE_TYPE_RESOURCE_DESCRIPTOR_INFO_EXT,
+    //         .type  = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+    //         .data  = {.pImage = &image_descriptor_info}
+    //     };
+
+    //     VkHostAddressRangeEXT image_host_address
+    //     {
+    //         .address = (uint8_t *) (m_descHeapResources->get_data()) + offset,
+    //         .size    = m_sizes.image_descriptor_size
+    //     };
+
+    //     dev.vkWriteResourceDescriptorsEXT(
+    //         dev.get(), 
+    //         1, 
+    //         &image_resource_desc, 
+    //         &image_host_address
+    //     );
+
+    //     m_nextImageOffset += m_sizes.image_descriptor_size;
+
+    //     return offset;
+    // }
+
+    uint32_t upload_sampler(VulkanDevice& dev, Sampler& sampler)
     {
         // we dont actaully need a created Smapler just the create sampler info
+
+        VkSamplerCreateInfo ci = sampler.get_create_info();
+
+        const uint32_t size = static_cast<uint32_t>(m_sizes.sampler_descriptor_size);
+        const uint32_t offset = m_nextSamplerOffset;
+
+        if (offset + size >
+            m_sizes.heap_sampler_size - m_properties.minSamplerHeapReservedRange)
+        {
+            throw std::runtime_error("Sampler descriptor heap exhausted");
+        }
+
+        m_nextSamplerOffset += size;
+
+        VkHostAddressRangeEXT sampler_har
+        {
+            .address = (uint8_t *) (m_descHeapSamplers->get_data()) + offset,
+            .size    = m_sizes.sampler_descriptor_size
+        };
+
+        dev.vkWriteSamplerDescriptorsEXT(
+            dev.get(), 
+            1, 
+            &ci, 
+            &sampler_har
+        );
+
+        return offset;
     }
     
 public:

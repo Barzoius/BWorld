@@ -23,6 +23,7 @@ public:
     void Exit();
     void Update();
 
+    void loadModel();
 private:
     Window* window;
     Camera  camera;

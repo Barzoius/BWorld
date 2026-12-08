@@ -25,6 +25,10 @@ void VkContext::Initialize(const std::vector<const char*>& exts,
     transfer_sys.pool   = m_device.get_transfer_pool();
     transfer_sys.queue  = m_device.get_transfer_queue()->s_handle;
 
+    graphics_sys.device = m_device.get();
+    graphics_sys.pool   = m_device.get_graphics_pool();
+    graphics_sys.queue  = m_device.get_graphics_queue()->s_handle;
+
     //delete_buffer(m_descHeapMng.m_descHeapResources, m_vmaAllocator);
 
 };

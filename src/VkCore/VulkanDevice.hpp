@@ -35,6 +35,8 @@ public:
     [[nodiscard]] const queue_data* get_compute_queue()  const;
 
     [[nodiscard]] VkCommandPool get_transfer_pool() const { return m_transferCommandPool; }
+    [[nodiscard]] VkCommandPool get_graphics_pool() const { return m_graphicsCommandPool; }
+
 
 
     VkCommandPool create_cmd_pool(VkCommandPoolCreateInfo);
@@ -107,6 +109,8 @@ private:
     void init_queues();
  
     void init_tranfer_command_pool();
+    void init_graphics_command_pool();
+
 
 private:
     const Instance&  instance;    
@@ -139,6 +143,8 @@ private:
     static constexpr float m_computePriority  = 1.0f;
 
     VkCommandPool m_transferCommandPool;
+    VkCommandPool m_graphicsCommandPool;
+
 
 
 private:
@@ -172,6 +178,7 @@ public:
     PFN_vkCmdSetVertexInputEXT             vkCmdSetVertexInputEXT             = nullptr;
 
     PFN_vkWriteResourceDescriptorsEXT      vkWriteResourceDescriptorsEXT      = nullptr;
+    PFN_vkWriteSamplerDescriptorsEXT       vkWriteSamplerDescriptorsEXT       = nullptr;
     PFN_vkCmdBindResourceHeapEXT           vkCmdBindResourceHeapEXT           = nullptr;
     PFN_vkCmdPushDataEXT                   vkCmdPushDataEXT                   = nullptr;
 };

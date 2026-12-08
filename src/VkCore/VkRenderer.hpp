@@ -72,6 +72,8 @@ public:
     void UpdateResolution(const Resolution&) override;
     void Submit(const RenderObject&)         override;
 
+    void update_camera(glm::mat4 v) override;
+
     void create_swapchain();
 
 
@@ -88,6 +90,8 @@ public:
     //just for now its sets all states no costomization
     void set_all_states(VkCommandBuffer);
 
+    void image();
+
 private:
     VkContext&                        m_vkContext;
     std::unique_ptr<VulkanSwapchain>  swapchain;
@@ -96,6 +100,9 @@ private:
     
     bool m_framebufferResized  = false;
     bool m_swapchainRecreation = false;
+
+
+    glm::mat4 m_cam_matrix = glm::mat4(1.0);
 
 private:
     //------------------------------------[SYNCHRONIZATION DATA]---------------------------------//

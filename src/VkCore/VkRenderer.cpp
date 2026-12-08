@@ -94,6 +94,15 @@ void VkRenderer::create_shader_mappings()
 }
 
 
+void VkRenderer::update_camera(glm::mat4 v) 
+{
+    m_cam_data.proj = glm::perspective(glm::radians(90.0f), swapchain -> get_width() / (float) swapchain -> get_height(), 0.1f, 10.0f);;
+    m_cam_data.view = v;
+
+    m_camera_ubo->update(m_cam_data);
+    
+}
+
 void VkRenderer::Initialize(Context& context) 
 {
 
@@ -116,6 +125,8 @@ void VkRenderer::Initialize(Context& context)
         "Shaders/base1.frag.spv");  
 
     
+    image();
+
     create_shader_mappings();
 
     vertex_obj->set_pNext(TEST_mappingInfo);
@@ -126,7 +137,7 @@ void VkRenderer::Initialize(Context& context)
         >>(m_vkContext.get_device(), *vertex_obj, *fragment_obj);
     suite->link();
 
-
+    
    
     create_swapchain();
     
@@ -144,10 +155,10 @@ void VkRenderer::Initialize(Context& context)
 
 void VkRenderer::create_global_uniforms()
 {
-    m_cam_data.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    m_cam_data.proj = glm::perspective(glm::radians(45.0f), swapchain -> get_width() / (float) swapchain -> get_height(), 0.1f, 10.0f);
+    // m_cam_data.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    // m_cam_data.proj = glm::perspective(glm::radians(90.0f), swapchain -> get_width() / (float) swapchain -> get_height(), 0.1f, 10.0f);
 
-    //ubo.proj[1][1] *= -1.0f;
+    //m_cam_data.proj[1][1] *= -1.0f;
 
     BufferConfig ubo_config(sizeof(m_cam_data));
     ubo_config
@@ -167,9 +178,11 @@ void VkRenderer::create_global_uniforms()
 void VkRenderer::create_entity_uniforms()
 {
 
-    model_1.model = glm::translate(glm::mat4(1.0f), glm::vec3(-2.0f, 0.0f, 0.0f));
-    model_2.model = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, 0.0f));
-    model_3.model = glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f));
+    glm::mat4 scale = glm::scale(glm::mat4(1.0f), glm::vec3(0.5f, 0.5f, 0.5f));
+
+    model_1.model = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -1.0f)) * scale;
+    model_2.model = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, 0.0f)) * scale;
+    model_3.model = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, 1.0f)) * scale;
 
 
     BufferConfig ubo_config(sizeof(model_1));
@@ -778,47 +791,65 @@ void VkRenderer::set_all_states(VkCommandBuffer cmd)
 
 
 
-void image()
+void VkRenderer::image()
 {
-    {
+    std::cout<<"IMG START\n";
     //image
     
-    // int texWidth, texHeight, texChannels;
-    // stbi_uc* pixels = stbi_load("C:/Users/mecca/Desktop/MASTER_1/BWorld/src/Media/Image/Images/brickwall.jpg", &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
-    // VkDeviceSize imageSize = texWidth * texHeight * 4;
+    int texWidth, texHeight, texChannels;
+    stbi_uc* pixels = stbi_load("Media/Image/Images/brickwall.jpg", &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
+    VkDeviceSize imageSize = texWidth * texHeight * 4;
 
-    // if (!pixels) {
-    //     throw std::runtime_error("failed to load texture image!");
-    // }
+    if (!pixels) {
+        throw std::runtime_error("failed to load texture image!");
+    }
 
-    // BufferConfig stage_img_conf(imageSize);
-    // stage_img_conf
-    // .with_debug_name("stage_image_config")
-    // .with_vma_flags(VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT)
-    // .with_usage(VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+    BufferConfig stage_img_conf(imageSize);
+    stage_img_conf
+    .with_debug_name("stage_image_config")
+    .with_vma_flags(VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT)
+    .with_usage(VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
 
-    // Buffer stag_img(m_vkContext.get_device(), stage_img_conf);
+    Buffer stag_img(m_vkContext.get_device(), stage_img_conf);
 
-    // if(pixels != nullptr) stag_img.update(pixels, imageSize);
+    if(pixels != nullptr) stag_img.update(pixels, imageSize);
 
-    // stbi_image_free(pixels);
+    stbi_image_free(pixels);
 
-    // ImageConfig img_conf(texWidth, texHeight);
-    // img_conf.with_debug_name("img_1")
-    // .with_usage(VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT)
-    // .with_vma_usage(VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE);
+    ImageConfig img_conf(texWidth, texHeight);
+    img_conf.with_debug_name("img_1")
+    .with_usage(VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT)
+    .with_vma_usage(VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE);
     
-    // m_test_image = img_conf.build_ptr(m_vkContext.get_device());
+    m_test_image = img_conf.build_ptr(m_vkContext.get_device());
 
 
+    trasition_img_layout(
+        m_vkContext.transfer_sys,
+        m_test_image->get_handle(),
+        VK_FORMAT_R8G8B8A8_SRGB,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL
+    );
 
     // trasition_img_layout(m_vkContext.transfer_sys, m_test_image->get_handle(), VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
-    // copy_buffer_to_img(m_vkContext.transfer_sys, stag_img.get_handle(),
-    //  m_test_image->get_handle(),
-    //  static_cast<uint32_t>(texWidth), static_cast<uint32_t>(texHeight));
+    copy_buffer_to_img(m_vkContext.transfer_sys, stag_img.get_handle(),
+     m_test_image->get_handle(),
+     static_cast<uint32_t>(texWidth), static_cast<uint32_t>(texHeight));
 
-    // stag_img.destroy();
+    trasition_img_layout(
+        m_vkContext.graphics_sys,
+        m_test_image->get_handle(),
+        VK_FORMAT_R8G8B8A8_SRGB,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+    );
+
+    stag_img.destroy();
+
+    m_test_image->destroy();
     
-    }
+    std::cout<<"IMG END\n";
+    
 }

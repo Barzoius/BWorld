@@ -75,7 +75,7 @@ void trasition_img_layout(const System& sys, VkImage image, VkFormat format, VkI
     barrier.dstAccessMask = 0; // TODO
 
     VkPipelineStageFlags sourceStage;
-VkPipelineStageFlags destinationStage;
+    VkPipelineStageFlags destinationStage;
 
     if (oldL == VK_IMAGE_LAYOUT_UNDEFINED && newL == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL) {
         barrier.srcAccessMask = 0;
