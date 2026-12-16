@@ -1,0 +1,88 @@
+#pragma once
+
+#include "DynamicRHI.hpp"
+
+#include "RHIInitInfo.hpp"
+
+#include "VulkanConstants.hpp"
+
+
+class VulkanInstance;
+class VulkanDevice;
+class VulkanSwapchain;
+class VulkanSemaphore;
+
+#include <memory>
+
+
+class VulkanRHI : public DynamicRHI
+{
+public:
+    explicit VulkanRHI(const VulkanRHIInitInfo&);
+    ~VulkanRHI() override;
+    
+    void initialize() override;
+    void shutdown() override;
+
+    void begin_frame() override;
+    void end_frame()   override;
+    void present()     override;
+
+    VulkanDevice* get_device() const;
+
+    VulkanSemaphore& get_image_acquire_semaphore() const;
+
+private:
+    std::vector<const char*> m_extensions;
+
+    std::unique_ptr<VulkanInstance>  m_instance;
+    std::unique_ptr<VulkanDevice>    m_device;
+    std::unique_ptr<VulkanSwapchain> m_swapchain;
+private:
+    struct frame_data
+    {
+        std::unique_ptr<VulkanSemaphore> s_img_aquire_smph;
+        int i ;
+    };
+    std::vector<frame_data> m_frame_resources;
+
+    uint32_t m_frame_index     = 0;
+    uint64_t next_signal_value = MAX_FRAMES_IN_FLIGHT + 1;
+
+    //std::unique_ptr<VulkanSemaphore> m_CG_smph = nullptr; // cpu-gpu
+    //std::vector<VkSemaphore> m_render_finished_smphs;//should move to swapcha
+
+private:
+    [[nodiscard]] bool load_vk_ext_fns();
+public:
+    // PFN_vkCreateShadersEXT                 vkCreateShadersEXT                 = nullptr;
+    // PFN_vkCmdBindShadersEXT                vkCmdBindShadersEXT                = nullptr;
+    // PFN_vkDestroyShaderEXT                 vkDestroyShaderEXT                 = nullptr;
+    // PFN_vkGetShaderBinaryDataEXT           vkGetShaderBinaryDataEXT           = nullptr;
+
+    // PFN_vkCmdSetAlphaToCoverageEnableEXT   vkCmdSetAlphaToCoverageEnableEXT   = nullptr;
+    // PFN_vkCmdSetColorBlendEnableEXT        vkCmdSetColorBlendEnableEXT        = nullptr;
+    // PFN_vkCmdSetColorWriteMaskEXT          vkCmdSetColorWriteMaskEXT          = nullptr;
+    // PFN_vkCmdSetCullModeEXT                vkCmdSetCullModeEXT                = nullptr;
+    // PFN_vkCmdSetDepthBiasEnableEXT         vkCmdSetDepthBiasEnableEXT         = nullptr;
+    // PFN_vkCmdSetDepthCompareOpEXT          vkCmdSetDepthCompareOpEXT          = nullptr;
+    // PFN_vkCmdSetDepthTestEnableEXT         vkCmdSetDepthTestEnableEXT         = nullptr;
+    // PFN_vkCmdSetDepthWriteEnableEXT        vkCmdSetDepthWriteEnableEXT        = nullptr;
+    // PFN_vkCmdSetFrontFaceEXT               vkCmdSetFrontFaceEXT               = nullptr;
+    // PFN_vkCmdSetPolygonModeEXT             vkCmdSetPolygonModeEXT             = nullptr;
+    // PFN_vkCmdSetPrimitiveRestartEnableEXT  vkCmdSetPrimitiveRestartEnableEXT  = nullptr;
+    // PFN_vkCmdSetPrimitiveTopologyEXT       vkCmdSetPrimitiveTopologyEXT       = nullptr;
+    // PFN_vkCmdSetRasterizationSamplesEXT    vkCmdSetRasterizationSamplesEXT    = nullptr;
+    // PFN_vkCmdSetRasterizerDiscardEnableEXT vkCmdSetRasterizerDiscardEnableEXT = nullptr;
+    // PFN_vkCmdSetSampleMaskEXT              vkCmdSetSampleMaskEXT              = nullptr;
+    // PFN_vkCmdSetScissorWithCountEXT        vkCmdSetScissorWithCountEXT        = nullptr;
+    // PFN_vkCmdSetStencilTestEnableEXT       vkCmdSetStencilTestEnableEXT       = nullptr;
+    // PFN_vkCmdSetViewportWithCountEXT       vkCmdSetViewportWithCountEXT       = nullptr;
+    
+    // PFN_vkCmdSetVertexInputEXT             vkCmdSetVertexInputEXT             = nullptr;
+
+    // PFN_vkWriteResourceDescriptorsEXT      vkWriteResourceDescriptorsEXT      = nullptr;
+    // PFN_vkWriteSamplerDescriptorsEXT       vkWriteSamplerDescriptorsEXT       = nullptr;
+    // PFN_vkCmdBindResourceHeapEXT           vkCmdBindResourceHeapEXT           = nullptr;
+    // PFN_vkCmdPushDataEXT                   vkCmdPushDataEXT                   = nullptr;
+};

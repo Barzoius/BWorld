@@ -1,0 +1,311 @@
+#include "VulkanSwapchain.hpp"
+#include "VulkanChecks.hpp"
+#include <algorithm>
+#include <ranges>
+
+#include "VulkanRHI.hpp"
+#include "VulkanDevice.hpp"
+#include "VulkanSemaphore.hpp"
+
+
+
+VulkanSwapchain::VulkanSwapchain(
+    const SwapchainDescriptor & d1, 
+    const SwapchainDetails    & d2,
+    VulkanRHI& rhi)
+: RHISwapchain(d1), m_details{d2} , m_rhi(rhi)
+{
+    choose_present_mode();
+    choose_extent();
+    choose_format();
+}
+
+VulkanSwapchain::~VulkanSwapchain()
+{
+    
+}
+
+void VulkanSwapchain::create_swapchain(const VkDevice& device, const VkSurfaceKHR& surface)
+{
+    uint32_t img_count = m_details.capabilities.minImageCount + 1;
+
+    if (m_details.capabilities.maxImageCount > 0 && 
+        img_count > m_details.capabilities.maxImageCount)
+    {
+        img_count = m_details.capabilities.maxImageCount;
+    } 
+
+    VkSwapchainCreateInfoKHR createInfo{};
+    createInfo.sType            = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
+    createInfo.surface          = surface;
+    createInfo.minImageCount    = img_count;
+    createInfo.imageFormat      = m_format.format;
+    createInfo.imageColorSpace  = m_format.colorSpace;
+    createInfo.imageExtent      = m_extent2D;
+    createInfo.imageArrayLayers = 1;
+    createInfo.imageUsage       = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+
+    //----need to consider queue families!!!!!!!!!!!!!!!!!!!!!!!!!
+    createInfo.imageSharingMode      = VK_SHARING_MODE_EXCLUSIVE;
+    createInfo.queueFamilyIndexCount = 0; 
+    createInfo.pQueueFamilyIndices   = nullptr;
+
+    createInfo.preTransform   = m_details.capabilities.currentTransform;
+    createInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    createInfo.presentMode    = m_present_mode;
+    createInfo.clipped        = VK_TRUE;
+
+    createInfo.oldSwapchain = VK_NULL_HANDLE;
+
+    VK_ASSERT_MSG
+    (
+        vkCreateSwapchainKHR
+        (
+            device, 
+            &createInfo, 
+            nullptr, 
+            &m_handle
+        ),
+        "failed to create swap chain!"
+    );   
+
+
+    vkGetSwapchainImagesKHR(device, m_handle, &img_count, nullptr);
+    m_images.resize(img_count);
+    vkGetSwapchainImagesKHR(device, m_handle, &img_count, m_images.data());
+}
+
+void VulkanSwapchain::acquire()      
+{
+
+    VkResult result = vkAcquireNextImageKHR(
+        m_rhi.get_device()->get_logical_handle(), 
+        m_handle, UINT64_MAX, 
+        m_rhi.get_image_acquire_semaphore().get_handle(), 
+        VK_NULL_HANDLE, 
+        &m_current_index
+    );
+
+    if(result == VK_ERROR_OUT_OF_DATE_KHR)
+    {
+        // resize now
+        //m_swapchainRecreation = true;
+        return;
+    }
+    else if(result == VK_SUBOPTIMAL_KHR)
+    {
+        // resize but later
+        //m_swapchainRecreation = true;
+    }
+    else if(result != VK_SUCCESS)
+        VK_NO_RESULT_MSG("Unable to acquire swap chain image");
+}   
+
+void VulkanSwapchain::present()   
+{
+
+}   
+
+void VulkanSwapchain::resize(uint32_t, uint32_t)
+{
+
+}
+
+void VulkanSwapchain::choose_present_mode()
+{
+    if (m_details.present_modes.empty()) 
+        LOG_CRITICAL("No surface present modes available");
+
+    std::vector<VkPresentModeKHR > preffered = 
+    {
+        VK_PRESENT_MODE_MAILBOX_KHR,
+        VK_PRESENT_MODE_FIFO_RELAXED_KHR,
+        VK_PRESENT_MODE_FIFO_KHR,
+        VK_PRESENT_MODE_IMMEDIATE_KHR
+    };
+
+    for(VkPresentModeKHR mode : preffered)
+        for(VkPresentModeKHR available : m_details.present_modes)
+        {       
+            if(available == mode)
+            {
+                m_present_mode = mode;
+                return;
+            }
+        }
+
+    m_present_mode = VK_PRESENT_MODE_FIFO_KHR;
+}
+
+void VulkanSwapchain::choose_format()
+{
+    const auto& formats = m_details.formats;
+    
+    if (formats.empty()) 
+        VK_NO_RESULT_MSG("No surface formats available");
+
+
+    // Surface allows us to choose any format.
+    const bool undefined_format =
+        formats.size() == 1 &&
+        formats[0].format == VK_FORMAT_UNDEFINED;
+
+    
+    const VkFormat      req_vk_format = to_vk_format(m_description.format);
+    const VkColorSpaceKHR req_vk_mode = to_vk_mode(m_description.mode);
+
+    // Try the explicitly requested format.
+
+    if (req_vk_format != VK_FORMAT_UNDEFINED)
+    {
+        if (undefined_format ||
+            supports_surface_format(req_vk_format, req_vk_mode))
+        {
+            m_format       = { req_vk_format, req_vk_mode };
+            m_image_format = m_format.format;
+            return;
+        }
+    }
+
+    // Requested format unavailable: use color mode preferences.
+    std::vector<VkFormat> priority;
+
+    switch (m_description.mode)
+    {
+        case ColorMode::SRGB:
+            priority = {
+                VK_FORMAT_B8G8R8A8_SRGB,
+                VK_FORMAT_R8G8B8A8_SRGB,
+                VK_FORMAT_B8G8R8A8_UNORM,
+                VK_FORMAT_R8G8B8A8_UNORM
+            };
+            break;
+
+        case ColorMode::UNORM:
+            priority = {
+                VK_FORMAT_B8G8R8A8_UNORM,
+                VK_FORMAT_R8G8B8A8_UNORM,
+                VK_FORMAT_B8G8R8A8_SRGB,
+                VK_FORMAT_R8G8B8A8_SRGB
+            };
+            break;
+
+        case ColorMode::HDR10:
+            priority = {
+                VK_FORMAT_A2B10G10R10_UNORM_PACK32,
+                VK_FORMAT_A2R10G10B10_UNORM_PACK32
+            };
+            break;
+
+        default:
+            priority = {
+                VK_FORMAT_B8G8R8A8_SRGB,
+                VK_FORMAT_B8G8R8A8_UNORM
+            };
+            break;
+    }
+
+    // Surface allows any format.
+    if (undefined_format)
+    {
+        m_format = { priority.front(), req_vk_mode };
+    }
+    else
+    {
+        bool found = false;
+
+        // Try preferred formats.
+        for (const VkFormat wanted : priority)
+        {
+            if (supports_surface_format(wanted, req_vk_mode))
+            {
+                m_format = { wanted, req_vk_mode };
+                found = true;
+                break;
+            }
+        }
+
+        // Try any format with the requested color space.
+        if (!found)
+        {
+            const auto it = std::ranges::find_if(
+                formats,
+                [req_vk_mode](const VkSurfaceFormatKHR& available)
+                {
+                    return available.colorSpace == req_vk_mode;
+                });
+
+            if (it != formats.end())
+            {
+                m_format = *it;
+                found = true;
+            }
+        }
+
+        // Absolute fallback.
+        if (!found)
+        {
+            LOG_WARNING("No preferred surface format available. Using first available format.");
+            m_format = formats.front();
+        }
+    }
+
+    m_image_format = m_format.format;
+}
+
+void VulkanSwapchain::choose_extent() 
+{
+    if(m_details.capabilities.currentExtent.width 
+        != (std::numeric_limits<uint32_t>::max)()) 
+    {
+        m_extent2D = m_details.capabilities.currentExtent;
+    } 
+    else 
+    {
+        VkExtent2D actual_extent = 
+        {
+            static_cast<uint32_t>(m_description.width),
+            static_cast<uint32_t>(m_description.height)
+        };
+
+        actual_extent.width = std::clamp(
+            actual_extent.width, 
+            m_details.capabilities.minImageExtent.width, 
+            m_details.capabilities.maxImageExtent.width
+        );
+        actual_extent.height = std::clamp(
+            actual_extent.height, 
+            m_details.capabilities.minImageExtent.height, 
+            m_details.capabilities.maxImageExtent.height
+        );
+
+        m_extent2D = actual_extent;
+    }
+}
+
+bool VulkanSwapchain::supports_surface_format(VkFormat format, VkColorSpaceKHR mode)
+{
+    return std::ranges::any_of(
+        m_details.formats,
+        [format, mode, this](const VkSurfaceFormatKHR& available)
+        {
+            return available.format     == format &&
+                   available.colorSpace == mode;
+        }
+    );
+}
+
+VkSwapchainKHR VulkanSwapchain::get_handle() const
+{
+    return m_handle;
+}
+
+uint32_t VulkanSwapchain::get_height() const
+{
+    return m_description.height;
+}
+
+uint32_t VulkanSwapchain::get_width() const
+{
+    return m_description.width;
+}
