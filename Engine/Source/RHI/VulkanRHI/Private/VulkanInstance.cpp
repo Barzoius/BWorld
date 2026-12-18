@@ -139,6 +139,17 @@ void VulkanInstance::get_instance_version()
 
 }
 
+uint32_t VulkanInstance::get_api_version() const
+{
+    return VK_MAKE_API_VERSION
+    (
+        0,
+        m_instance_ver.major,
+        m_instance_ver.minor,
+        m_instance_ver.patch
+    );
+}
+
 
 VkSurfaceKHR VulkanInstance::get_surface() const { return m_surface; }
 VkInstance   VulkanInstance::get_handle()  const { return m_handle; }

@@ -19,5 +19,5 @@ protected:
     virtual ~RHIResource() noexcept = default;
 protected:
     std::string                m_name;
-    std::span<const std::byte> m_data{};
+    // std::span<const std::byte> m_data{};
 };

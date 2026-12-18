@@ -2,6 +2,7 @@
 
 #include "VulkanInstance.hpp"
 #include "VulkanDevice.hpp"
+#include "VulkanAllocator.hpp"
 #include "VulkanSwapchain.hpp"
 #include "VulkanUtils.hpp"
 #include "VulkanConstants.hpp"
@@ -25,6 +26,9 @@ void VulkanRHI::initialize()
 
     m_device = std::make_unique<VulkanDevice>(*m_instance);
     m_device->initialize();
+
+    m_allocator = std::make_unique<VulkanAllocator>();
+    m_allocator -> initialize(*m_device, *m_instance);
 
     SwapchainDescriptor desc;
     desc.width = m_window.get_framebuffer_width();

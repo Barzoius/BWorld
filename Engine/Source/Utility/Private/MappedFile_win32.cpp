@@ -46,6 +46,7 @@ bool MappedFile::open(const std::string &path, Mode mode, size_t write_size)
         size = write_size;
     }
 
+
     // Windows can't map zero-length files 
     // treat them as open but empty.
     if (size == 0)

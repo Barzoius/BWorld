@@ -6,7 +6,6 @@
 #include <memory>
 
 // class DynamicRHI;
-
 // extern DynamicRHI* pDynamicRHI;
 
 class DynamicRHI

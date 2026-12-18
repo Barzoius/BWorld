@@ -3,6 +3,7 @@
 #include "VulkanRHIModule.hpp"
 // #include "OpenglRHIModule.hpp"
 
+// DynamicRHI *gDynamicRHI = nullptr;
 
 #include <iostream>
 

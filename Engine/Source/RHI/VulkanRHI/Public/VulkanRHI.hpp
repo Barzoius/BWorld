@@ -11,6 +11,7 @@ class VulkanInstance;
 class VulkanDevice;
 class VulkanSwapchain;
 class VulkanSemaphore;
+class VulkanAllocator;
 
 #include <memory>
 
@@ -38,6 +39,7 @@ private:
     std::unique_ptr<VulkanInstance>  m_instance;
     std::unique_ptr<VulkanDevice>    m_device;
     std::unique_ptr<VulkanSwapchain> m_swapchain;
+    std::unique_ptr<VulkanAllocator> m_allocator;
 private:
     struct frame_data
     {

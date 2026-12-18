@@ -7,6 +7,7 @@ add_library(VulkanRHI STATIC
     
     Private/VulkanRHI.cpp
     Private/VulkanRHIModule.cpp
+    Private/VulkanAllocator.cpp
     Private/VulkanChecks.cpp
     Private/VulkanUtils.cpp
     Private/VulkanInstance.cpp
@@ -16,11 +17,18 @@ add_library(VulkanRHI STATIC
     Private/VulkanSwapchain.cpp
 
     Private/VulkanSemaphore.cpp
+
+    Private/VulkanResources/VulkanResource.hpp
+    Private/VulkanResources/VulkanAllocation.hpp
+
+
     
 )
 
-target_include_directories(VulkanRHI PRIVATE
+target_include_directories(VulkanRHI 
+PRIVATE
     Public
+PRIVATE
     Private
      ${PROJECT_SOURCE_DIR}/Engine/Source/Platform/Public
 )
@@ -47,3 +55,4 @@ target_link_libraries(VulkanRHI PRIVATE
     RHI
     Vulkan::Vulkan
 )
+

@@ -87,6 +87,8 @@ public:
 
     void initialize(std::vector<const char*>&, const NativeWindowHandle&);
 
+    uint32_t get_api_version() const;
+
 private:
     void create_surface(const NativeWindowHandle&);
     void create_instance();
