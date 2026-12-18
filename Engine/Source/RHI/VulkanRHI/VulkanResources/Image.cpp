@@ -52,65 +52,65 @@ Image::~Image()
 	destroy();
 }
 
-inline uint64_t Image::get_device_address() const
+uint64_t Image::get_device_address() const
 {
     return 0u;   
 }
 
-inline VkImageType Image::get_type() const
+VkImageType Image::get_type() const
 {
     return m_create_info.imageType;
 }
 
-inline VkImageUsageFlags Image::get_usage() const
+VkImageUsageFlags Image::get_usage() const
 {
     return m_create_info.usage;
 }
 
-inline VkFormat Image::get_format() const
+VkFormat Image::get_format() const
 {
     return m_create_info.format;
 }
 
-inline VkImageTiling Image::get_tiling() const
+VkImageTiling Image::get_tiling() const
 {
     return m_create_info.tiling;
 }
 
-inline VkSampleCountFlagBits Image::get_sample_count() const
+VkSampleCountFlagBits Image::get_sample_count() const
 {
     return m_create_info.samples;
 }
 
-inline uint32_t Image::get_array_layer_count() const
+uint32_t Image::get_array_layer_count() const
 {
     return m_create_info.arrayLayers;
 }
 
-inline const VkImageSubresource & Image::get_subresource() const
+const VkImageSubresource & Image::get_subresource() const
 {
     return m_subresource;
 }
 
-inline const VkExtent3D & Image::get_extent() const
+const VkExtent3D & Image::get_extent() const
 {
     return m_create_info.extent;
 }
 
-inline std::unordered_set<ImageView*> & Image::get_views()
+std::unordered_set<ImageView*> & Image::get_views()
 {
     return m_views;
 }
 
 
-inline VkDeviceSize Image::get_image_required_size() const
+VkDeviceSize Image::get_image_required_size() const
 {
     VkMemoryRequirements mem_requirements;
     vkGetImageMemoryRequirements(get_device().get(), get_handle(), &mem_requirements);
     return mem_requirements.size;
 }
 
-// inline VkImageCompressionPropertiesEXT Image::get_applied_compression() const
+// VkImageCompressionPropertiesEXT Image::get_applied_compression() const
 // {
 
 // }

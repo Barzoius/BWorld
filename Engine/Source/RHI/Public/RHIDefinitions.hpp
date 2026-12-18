@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cstdint>
-
+#include <array>
 // enum class RHIInterfaceType
 // {
 //     Null,
@@ -53,10 +53,114 @@ enum class Format
 
 };
 
+enum class MemoryIntent : uint8_t 
+{ 
+	GpuOnly, 
+	Upload, 
+	Readback, 
+	GpuUpload 
+};
+
+
+enum class BufferUsage : uint32_t 
+{ 
+	None=0, 
+	Vertex=1<<0, 
+	Index=1<<1, 
+	Uniform=1<<2, 
+	Storage=1<<3,
+  	Indirect=1<<4, 
+	CopySrc=1<<5, 
+	CopyDst=1<<6, 
+	TexelRead=1<<7, 
+	TexelWrite=1<<8, 
+	DeviceAddress=1<<9,
+  	AccelStructStorage=1<<10, 
+	AccelStructBuildInput=1<<11, 
+	ShaderBindingTable=1<<12 
+};
+
+enum class TextureUsage : uint32_t 
+{
+	None=0, 
+	Sampled=1<<0, 
+	Storage=1<<1, 
+	ColorTarget=1<<2,
+  	DepthStencil=1<<3, 
+	CopySrc=1<<4, 
+	CopyDst=1<<5, 
+	Transient=1<<6, 
+	Present=1<<7 
+};
+
+enum class TextureDimension : uint8_t 
+{ 
+	Tex1D, 
+	Tex2D, 
+	Tex3D, 
+	Cube, 
+	Tex1DArray, 
+	Tex2DArray, 
+	CubeArray 
+};
+
+enum class ResourceState : uint32_t 
+{ 
+	Undefined=0, 
+	Common=1, 
+	VertexOrIndex=1<<1, 
+	Uniform=1<<2,
+  	ShaderRead=1<<3, 
+	ShaderWrite=1<<4, 
+	ColorTarget=1<<5, 
+	DepthWrite=1<<6, 
+	DepthRead=1<<7,
+  	CopySrc=1<<8, 
+	CopyDst=1<<9, 
+	Indirect=1<<10, 
+	Present=1<<11, 
+	AccelStructRead=1<<12 
+};
+
+
 struct SwapchainDescriptor
 {
 	uint32_t  width;
 	uint32_t  height;
 	Format    format;
     ColorMode mode;
+};
+
+
+struct BufferDesc 
+{
+  uint64_t      size = 0;  
+  BufferUsage   usage{};  
+  MemoryIntent  memory = MemoryIntent::GpuOnly;
+  uint32_t      stride = 0;  
+  Format        format = Format::UNDEFINED;   
+  ResourceState initial_state = ResourceState::Common;  
+
+  bool keep_initial_state = false;
+
+  bool operator==(const BufferDesc&) const = default;
+};
+
+
+struct TextureDesc 
+{
+  uint32_t width=1, height=1, depth=1; 
+  uint16_t mip_levels=1;
+  uint16_t array_layers=1; 
+  uint8_t sample_count=1;
+  TextureDimension dimension = TextureDimension::Tex2D; 
+  Format format = Format::R8G8_UNORM;
+  TextureUsage usage{}; 
+  ResourceState initial_state = ResourceState::Undefined; 
+  
+  bool keep_initial_state=false;
+
+  std::array<Format,4> view_formats{};  // mutable-format / typeless compatibility
+
+  bool operator==(const TextureDesc&) const = default;
 };

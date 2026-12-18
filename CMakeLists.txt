@@ -35,24 +35,35 @@ target_sources(${PROJECT_NAME} PRIVATE
     # Core souce
     Engine/Source/Core/Log/Private/Logger.cpp
 
+
+    # Utility source
+    Engine/Source/Utility/Private/MappedFile_win32.cpp
+    Engine/Source/Utility/Private/MappedFile_posix.cpp
+
 )
 
 if(WIN32)
     target_sources(${PROJECT_NAME} PRIVATE
         Engine/Source/Platform/Private/Native/Windows/Win32NativeWindow.cpp
+        Engine/Source/Utility/Private/MappedFile_win32.cpp
     )
-elseif(UNIX AND NOT APPLE)
-    if(USE_X11)
-        target_sources(${PROJECT_NAME} PRIVATE
-            Engine/Source/Platform/Private/Native/Linux/X11NativeWindow.cpp
-        )
-    else()
-        target_sources(${PROJECT_NAME} PRIVATE
-            Engine/Source/Platform/Private/Native/Linux/WaylandNativeWindow.cpp
-        )
+else()
+    target_sources(${PROJECT_NAME} PRIVATE
+        Engine/Source/Utility/Private/MappedFile_posix.cpp
+    )
+
+    if(UNIX AND NOT APPLE)
+        if(USE_X11)
+            target_sources(${PROJECT_NAME} PRIVATE
+                Engine/Source/Platform/Private/Native/Linux/X11NativeWindow.cpp
+            )
+        else()
+            target_sources(${PROJECT_NAME} PRIVATE
+                Engine/Source/Platform/Private/Native/Linux/WaylandNativeWindow.cpp
+            )
+        endif()
     endif()
 endif()
-
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     Engine/Source
@@ -60,6 +71,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     Engine/Source/RHI/Public
     Engine/Source/Platform/Public
     Engine/Source/Core/Log/Public
+    Engine/Source/Utility/Public
 
 )
 
