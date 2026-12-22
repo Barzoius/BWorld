@@ -2,6 +2,8 @@
 
 #include <cstdint>
 #include <array>
+#include <vector>
+
 // enum class RHIInterfaceType
 // {
 //     Null,
@@ -93,6 +95,11 @@ enum class TextureUsage : uint32_t
 	Present=1<<7 
 };
 
+constexpr TextureUsage operator|(TextureUsage a, TextureUsage b)
+{
+    return static_cast<TextureUsage>(static_cast<uint32_t>(a) | static_cast<uint32_t>(b));
+}
+
 enum class TextureDimension : uint8_t 
 { 
 	Tex1D, 
@@ -123,6 +130,27 @@ enum class ResourceState : uint32_t
 };
 
 
+
+struct TextureDesc 
+{
+	uint32_t width=1, height=1, depth=1; 
+	uint32_t mip_levels=1;
+	uint32_t array_layers=1; 
+	// the enum values match the sample counts (1, 2, 4, 8...)
+    // careful when adding new apis !!!
+	uint8_t sample_count=1;
+	TextureDimension dimension = TextureDimension::Tex2D; 
+  	Format format = Format::R8G8_UNORM;
+  	TextureUsage usage{}; 
+  	ResourceState initial_state = ResourceState::Undefined; 
+  
+  	bool keep_initial_state=false;
+
+  	std::array<Format,4> view_formats{};  // mutable-format - typeless compatibility
+
+  	bool operator==(const TextureDesc&) const = default;
+};
+
 struct SwapchainDescriptor
 {
 	uint32_t  width;
@@ -147,20 +175,57 @@ struct BufferDesc
 };
 
 
-struct TextureDesc 
+class RHITextureView;
+
+
+enum class RHILoadOperation
 {
-  uint32_t width=1, height=1, depth=1; 
-  uint16_t mip_levels=1;
-  uint16_t array_layers=1; 
-  uint8_t sample_count=1;
-  TextureDimension dimension = TextureDimension::Tex2D; 
-  Format format = Format::R8G8_UNORM;
-  TextureUsage usage{}; 
-  ResourceState initial_state = ResourceState::Undefined; 
-  
-  bool keep_initial_state=false;
+    Load,
+    Clear,
+    DontCare
+};
 
-  std::array<Format,4> view_formats{};  // mutable-format / typeless compatibility
+enum class RHIStoreOperation
+{
+    Store,
+    DontCare
+};
 
-  bool operator==(const TextureDesc&) const = default;
+struct RHIClearColor
+{
+    float r = 0.0f;
+    float g = 0.0f;
+    float b = 0.0f;
+    float a = 1.0f;
+};
+
+struct RHIColorAttachment
+{
+    RHITextureView* texture = nullptr;
+
+    RHILoadOperation loadOp = RHILoadOperation::Clear;
+    RHIStoreOperation storeOp = RHIStoreOperation::Store;
+
+    RHIClearColor clearColor{};
+};
+
+struct RHIDepthAttachment
+{
+    RHITextureView* texture = nullptr;
+
+    RHILoadOperation loadOp  = RHILoadOperation::Clear;
+    RHIStoreOperation storeOp = RHIStoreOperation::Store;
+
+    float clearDepth = 1.0f;
+    uint32_t clearStencil = 0;
+};
+
+struct RHIRenderingInfo
+{
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    std::vector<RHIColorAttachment> colorAttachments;
+
+    RHIDepthAttachment* depthAttachment = nullptr;
 };

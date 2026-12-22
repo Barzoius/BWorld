@@ -16,10 +16,21 @@ add_library(VulkanRHI STATIC
     Private/VulkanDeviceFeatures.cpp
     Private/VulkanSwapchain.cpp
 
-    Private/VulkanSemaphore.cpp
+    Private/VulkanCommand/VulkanCommandList.cpp
+    Private/VulkanCommand/VulkanCommandPool.cpp
 
-    Private/VulkanResources/VulkanResource.hpp
+    Private/VulkanSemaphore.cpp
+    Private/VulkanSyncronization/VulkanBarrier.cpp
+
+
     Private/VulkanResources/VulkanAllocation.hpp
+    Private/VulkanResources/VulkanBuffer.cpp
+    Private/VulkanResources/VulkanImage.cpp
+    Private/VulkanResources/VulkanImageView.cpp
+    Private/VulkanResources/VulkanSampler.cpp
+
+
+
 
 
     

@@ -1,17 +1,14 @@
 #pragma once
 
-#include "Core/RefCount.hpp"
+#include "../../Core/RefCount.hpp"
 #include "RHIDefinitions.hpp"
 #include <span>
 #include <string>
 
 
-class RHIResource : public RefCount
+class RHIResource 
 {
 public:
-    RHIResource(const RHIResource&)            = delete; 
-    RHIResource& operator=(const RHIResource&) = delete;
-
     std::string_view debug_name() const noexcept { return m_name; }
     virtual void     set_debug_name(std::string_view) = 0;
 protected:

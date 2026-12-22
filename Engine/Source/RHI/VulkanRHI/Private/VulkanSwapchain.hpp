@@ -21,10 +21,15 @@ public:
     void resize(uint32_t, uint32_t) override;
 
 	void create_swapchain(const VkDevice&, const VkSurfaceKHR& );
+    void create_image_views();
+    
     VkSwapchainKHR get_handle() const;
 
     uint32_t get_height() const;
     uint32_t get_width()  const;
+
+    std::vector<VkImage>     get_images()     const;
+    std::vector<VkImageView> get_image_views() const;
 
     VkSemaphore get_img_acquire_smph() const;
     VkSemaphore get_render_finshed_smph() const;

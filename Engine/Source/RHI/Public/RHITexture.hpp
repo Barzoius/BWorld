@@ -17,7 +17,8 @@ public:
     uint32_t           get_depth()   const { return m_desc.depth; }
     uint16_t           get_mip_lvl() const { return m_desc.mip_levels; }
     Format             get_format()  const { return m_desc.format; }
-    
+protected:
+    RHITexture() : RHIResource("[---]") {}
 private:
     TextureDesc m_desc;
 };

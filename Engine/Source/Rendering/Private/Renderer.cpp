@@ -11,6 +11,8 @@ void Renderer::initialize(RHIInterfaceType api, Window& wnd)
 
 void Renderer::render()
 {
+    m_RHI->begin_frame();
+    m_RHI->end_frame();
 }
 
 void Renderer::shutdown()

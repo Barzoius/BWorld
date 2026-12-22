@@ -70,6 +70,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     Engine/Source/Rendering/Public
     Engine/Source/RHI/Public
     Engine/Source/Platform/Public
+    Eninge/Source/Core
     Engine/Source/Core/Log/Public
     Engine/Source/Utility/Public
 

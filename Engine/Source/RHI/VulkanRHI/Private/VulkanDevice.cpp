@@ -37,7 +37,7 @@ SwapchainDetails VulkanDevice::get_swapchain_details() const
     return m_swapchain_details;
 }
 
-VkDevice VulkanDevice::get_logical_handle()  const
+VkDevice VulkanDevice::get_logical_handle() const
 {
     return m_logical_handle;
 }

@@ -22,7 +22,28 @@ VulkanSwapchain::VulkanSwapchain(
 
 VulkanSwapchain::~VulkanSwapchain()
 {
-    
+    for (auto view : m_image_views) 
+    {
+        vkDestroyImageView
+        (
+            m_rhi.get_device()->get_logical_handle(), 
+            view, 
+            nullptr
+        );
+    }
+    m_image_views.clear();
+
+    if (m_handle != VK_NULL_HANDLE)
+    {
+        vkDestroySwapchainKHR
+        (
+            m_rhi.get_device()->get_logical_handle(), 
+            m_handle, 
+            nullptr
+        );
+        m_handle = VK_NULL_HANDLE;
+    }
+
 }
 
 void VulkanSwapchain::create_swapchain(const VkDevice& device, const VkSurfaceKHR& surface)
@@ -73,6 +94,8 @@ void VulkanSwapchain::create_swapchain(const VkDevice& device, const VkSurfaceKH
     vkGetSwapchainImagesKHR(device, m_handle, &img_count, nullptr);
     m_images.resize(img_count);
     vkGetSwapchainImagesKHR(device, m_handle, &img_count, m_images.data());
+
+    create_image_views();
 }
 
 void VulkanSwapchain::acquire()      
@@ -109,6 +132,46 @@ void VulkanSwapchain::present()
 void VulkanSwapchain::resize(uint32_t, uint32_t)
 {
 
+}
+
+
+void VulkanSwapchain::create_image_views()
+{
+    m_image_views.resize(m_images.size());
+
+    for (size_t i = 0; i < m_images.size(); i++) 
+    {
+        VkImageViewCreateInfo info{};
+        info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        info.image = m_images[i];
+
+        info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        info.format = m_image_format;
+
+        info.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+        info.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+        info.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+        info.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+
+        info.subresourceRange.aspectMask     = VK_IMAGE_ASPECT_COLOR_BIT;
+        info.subresourceRange.baseMipLevel   = 0;
+        info.subresourceRange.levelCount     = 1;
+        info.subresourceRange.baseArrayLayer = 0;
+        info.subresourceRange.layerCount     = 1;
+
+        VK_ASSERT_MSG
+        (
+            vkCreateImageView
+            (
+                m_rhi.get_device()->get_logical_handle(), 
+                &info, 
+                nullptr, 
+                &m_image_views[i]
+            ),
+            "Failed to create image views for swapchain!"
+        ); 
+
+    }
 }
 
 void VulkanSwapchain::choose_present_mode()
@@ -308,4 +371,14 @@ uint32_t VulkanSwapchain::get_height() const
 uint32_t VulkanSwapchain::get_width() const
 {
     return m_description.width;
+}
+
+std::vector<VkImage> VulkanSwapchain::get_images() const
+{
+    return m_images;
+}
+
+std::vector<VkImageView> VulkanSwapchain::get_image_views() const
+{
+    return m_image_views;
 }

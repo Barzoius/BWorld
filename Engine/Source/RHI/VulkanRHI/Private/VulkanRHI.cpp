@@ -7,6 +7,11 @@
 #include "VulkanUtils.hpp"
 #include "VulkanConstants.hpp"
 #include "VulkanSemaphore.hpp"
+#include "VulkanCommand/VulkanCommandPool.hpp"
+#include "VulkanCommand/VulkanCommandList.hpp"
+
+#include "VulkanSyncronization/VulkanBarrier.hpp"
+
 
 VulkanRHI::VulkanRHI(const VulkanRHIInitInfo& info)
 :
@@ -40,7 +45,10 @@ void VulkanRHI::initialize()
 
     m_frame_resources.resize(MAX_FRAMES_IN_FLIGHT);
     for(int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
-        m_frame_resources[i].s_img_aquire_smph = std::make_unique<VulkanSemaphore>(m_device->get_logical_handle());
+    {
+        m_frame_resources[i].s_cmd_pool = std::make_unique<VulkanCommandPool>(m_device->get_logical_handle(), 0);
+        m_frame_resources[i].s_cmd_list = std::make_unique<VulkanCommandList>(m_frame_resources[i].s_cmd_pool->allocate());
+    };
 
     m_swapchain->create_swapchain(m_device->get_logical_handle(), m_instance->get_surface());
 }
@@ -65,7 +73,29 @@ void VulkanRHI::begin_frame()
     const uint32_t frame_index    = m_frame_index++ % MAX_FRAMES_IN_FLIGHT;
     const uint64_t signal_value   = next_signal_value++;
     const uint64_t wait_value     = signal_value - MAX_FRAMES_IN_FLIGHT;
+
+    uint32_t image_index = 0;
+    //swapchain->aquire()
+
+    VkImage swap_image = m_swapchain->get_images()[image_index];
+
+    Barrier_Batch barriers;
+
+    barriers.image(swap_image, usage::acquired, usage::color_attachment);
+    //barrier.image(); // depth !!
+
+    m_frame_resources[frame_index].s_cmd_pool->reset(); // add individual buffer reset too 
+    m_frame_resources[frame_index].s_cmd_list->begin();
+
+    barriers.flush(m_frame_resources[frame_index].s_cmd_list->get_buffer());
+
+
+
     
+    m_frame_resources[frame_index].s_cmd_list->end();
+
+    //std::cout<<"FRAME INDEX: " << frame_index<<"\n";
+
 }
 
 void VulkanRHI::end_frame()
@@ -85,5 +115,5 @@ VulkanDevice* VulkanRHI::get_device() const
 
 VulkanSemaphore& VulkanRHI::get_image_acquire_semaphore() const
 {
-    return *m_frame_resources[m_frame_index].s_img_aquire_smph;
+    //return *m_frame_resources[m_frame_index].s_img_aquire_smph;
 }

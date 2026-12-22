@@ -1,51 +1,17 @@
 #pragma once
 
-#include "ResourceConfig.hpp"
-#include "Allocated.hpp"
+#include "RHIBuffer.hpp"
+#include "VulkanAllocation.hpp"
 
-#include "VertexSystem.hpp"
 
 #include <memory>
 
-class VulkanBuffer;
-using BufferPtr = std::unique_ptr<VulkanBuffer>;
 
 class VulkanDevice;
 
 
-///=======================================================================///
-///------------------------------BUFFER_CONFIG----------------------------///
-///=======================================================================///
-
-class BufferConfig : public RConfig<BufferConfig, VkBufferCreateInfo>
+class VulkanBuffer : public RHIBuffer
 {
-private:
-    using ParentConfig = RConfig<BufferConfig, VkBufferCreateInfo>; 
-public:
-    BufferConfig(VkDeviceSize);
-
-    Buffer    build(VulkanDevice&)     const;
-    BufferPtr build_ptr(VulkanDevice&) const;
-
-    BufferConfig & with_flags(VkBufferCreateFlags);
-    BufferConfig & with_usage(VkBufferUsageFlags);
-    BufferConfig & with_alignment(VkDeviceSize);
-
-    VkDeviceSize get_alignment()       const { return m_alignment; }
-    
-private:
-    VkDeviceSize m_alignment{0};
-};
-
-///=======================================================================///
-///---------------------------------BUFFER--------------------------------///
-///=======================================================================///
-
-
-class VulkanBuffer : public alloc::Allocated<VkBuffer>
-{
-private:
-    using ParentBuffer = alloc::Allocated<VkBuffer>;
 public:
     VulkanBuffer()                                 = delete;
     VulkanBuffer(const VulkanBuffer &)             = delete;
@@ -53,20 +19,27 @@ public:
 	VulkanBuffer & operator=(const VulkanBuffer &) = delete;
 	VulkanBuffer & operator=(VulkanBuffer &&)      = default;
 
-    VulkanBuffer(VulkanDevice&, BufferConfig const&);
+    VulkanBuffer(VulkanDevice&, BufferDesc&);
 
-    ~Buffer();
+    ~VulkanBuffer();
 
     VkDeviceAddress get_device_address() const;
     VkDeviceSize    get_size()           const;
 
     
-    void create_vertex_buffer(DVS::VertexBuffer& vbuf);
+    //void create_vertex_buffer(DVS::VertexBuffer& vbuf);
     void create_index_buffer();
     void create_uniform_buffer();
 
     VkBuffer get_staging_buffer(VulkanDevice&, VkDeviceSize, const void*);
 private:
-    VkDeviceSize m_size = 0;
+
+    VulkanDevice& m_device;
+    VkBuffer      m_handle;
+    std::unique_ptr<Allocated<VkBuffer>> m_allocation;
+    VkDeviceSize        m_size = 0;
+
+    VmaAllocationCreateInfo m_alloc_create_info = {};
+    VkBufferCreateInfo      m_create_info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
 };
 

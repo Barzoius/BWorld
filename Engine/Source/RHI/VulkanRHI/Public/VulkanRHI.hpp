@@ -13,6 +13,9 @@ class VulkanSwapchain;
 class VulkanSemaphore;
 class VulkanAllocator;
 
+class VulkanCommandList;
+class VulkanCommandPool;
+
 #include <memory>
 
 
@@ -43,8 +46,11 @@ private:
 private:
     struct frame_data
     {
-        std::unique_ptr<VulkanSemaphore> s_img_aquire_smph;
-        int i ;
+        std::unique_ptr<VulkanCommandPool> s_cmd_pool;
+        std::unique_ptr<VulkanCommandList> s_cmd_list;
+        // std::unique_ptr<VulkanSemaphore>   s_img_aquire_smph; 
+        // std::unique_ptr<VulkanSemaphore>   s_rebder_finsih_smph;
+        //maybe a fence too
     };
     std::vector<frame_data> m_frame_resources;
 
