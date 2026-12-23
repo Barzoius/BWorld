@@ -58,7 +58,7 @@ namespace texture_presets
 
     // packed: R = occlusion, G = roughness, B = metallic (glTF channel layout)
     constexpr TextureDesc orm(uint32_t w, uint32_t h)        
-    { return sampled_2d(w, h, Format::R8G8B8A8_UNORM); 
+    { return sampled_2d(w, h, Format::R8G8B8A8_UNORM); } 
 
     constexpr TextureDesc cubemap(uint32_t size, Format format = Format::R16G16B16A16_SFLOAT)
     {

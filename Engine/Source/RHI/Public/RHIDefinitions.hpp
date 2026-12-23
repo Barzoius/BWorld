@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <array>
 #include <vector>
+#include <optional>
 
 // enum class RHIInterfaceType
 // {
@@ -130,6 +131,15 @@ enum class ResourceState : uint32_t
 };
 
 
+struct TextureViewDesc
+{
+    Format format = Format::UNDEFINED;   // = same as the texture
+    uint32_t baseMip = 0;   
+	uint32_t mipCount = 1;
+    uint32_t baseLayer = 0;
+	uint32_t layerCount = 1;
+};
+
 
 struct TextureDesc 
 {
@@ -227,5 +237,5 @@ struct RHIRenderingInfo
 
     std::vector<RHIColorAttachment> colorAttachments;
 
-    RHIDepthAttachment* depthAttachment = nullptr;
+    std::optional<RHIDepthAttachment> depthAttachment;
 };

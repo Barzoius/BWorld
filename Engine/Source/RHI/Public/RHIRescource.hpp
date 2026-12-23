@@ -10,7 +10,7 @@ class RHIResource
 {
 public:
     std::string_view debug_name() const noexcept { return m_name; }
-    virtual void     set_debug_name(std::string_view) = 0;
+    // virtual void     set_debug_name(std::string_view) = 0;
 protected:
     explicit RHIResource(std::string_view name) : m_name(name) {};
     virtual ~RHIResource() noexcept = default;

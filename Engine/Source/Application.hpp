@@ -43,6 +43,11 @@ public:
         return;
     }
 
+    void shutdown()
+    {
+        m_renderer.shutdown();
+    }
+
     void process_input()
     {
          while (auto e = m_input->get_keyboard().read_key())

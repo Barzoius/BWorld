@@ -23,7 +23,7 @@ add_library(VulkanRHI STATIC
     Private/VulkanSyncronization/VulkanBarrier.cpp
 
 
-    Private/VulkanResources/VulkanAllocation.hpp
+    Private/VulkanResources/VulkanAllocation.cpp
     Private/VulkanResources/VulkanBuffer.cpp
     Private/VulkanResources/VulkanImage.cpp
     Private/VulkanResources/VulkanImageView.cpp

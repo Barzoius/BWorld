@@ -5,6 +5,11 @@
 #include "VulkanChecks.hpp"
 
 class VulkanDevice;
+class VulkanInstance;
+
+VmaAllocator &get_memory_allocator();
+void initialize_vma_allocator(VulkanDevice&, VulkanInstance&);
+void destroy_vma_allocator();
 
 
 template<typename Handle>
@@ -24,14 +29,12 @@ struct VMAOps<VkBuffer>
         VmaAllocationInfo* alloc_info
     )
     {
-        // return vmaCreateBuffer(get_memory_allocator(), create_info, alloc_create_info, buffer, allocation, alloc_info);  
-
-        return VK_SUCCESS;
+        return vmaCreateBuffer(get_memory_allocator(), create_info, alloc_create_info, buffer, allocation, alloc_info);  
     }
 
     static void destroy(VkBuffer buffer, VmaAllocation allocation) 
     {
-        //vmaDestroyBuffer(get_memory_allocator(), buffer, allocation);
+        vmaDestroyBuffer(get_memory_allocator(), buffer, allocation);
     };
 };
 
@@ -50,13 +53,12 @@ struct VMAOps<VkImage>
         VmaAllocationInfo* alloc_info
     )
     { 
-        // return vmaCreateImage(get_memory_allocator(), create_info, alloc_create_info, image, allocation, alloc_info);  
-        return VK_SUCCESS;
+        return vmaCreateImage(get_memory_allocator(), create_info, alloc_create_info, image, allocation, alloc_info);  
     }
 
     static void destroy(VkImage image, VmaAllocation allocation) 
     {
-        //vmaDestroyImage(get_memory_allocator(), image, allocation);
+        vmaDestroyImage(get_memory_allocator(), image, allocation);
     };
 };
 
@@ -69,10 +71,8 @@ public:
 private:
     static constexpr auto VK_MPHC_BIT = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 public:
-    explicit Allocated(Handle external) : m_handle(external) {}
-
     Allocated()                  = default;
-    ~Allocated()             { destroy(); };
+    ~Allocated()                 = default;
     Allocated(const Allocated &) = delete;
 
     Allocated(Allocated&& o) noexcept { swap(o); }
@@ -85,14 +85,13 @@ public:
         return *this;
     }
 
-    VkResult create(const typename AllocOps::CreateInfo& info,
+    VkResult create(Handle&,const typename AllocOps::CreateInfo& info,
                     const VmaAllocationCreateInfo& alloc_info);
-    VkResult create(const typename AllocOps::CreateInfo& create_info);
-    void     destroy();
+    VkResult create(Handle&,const typename AllocOps::CreateInfo& create_info);
+    void     destroy(Handle&);
 private:
     void swap(Allocated& o) noexcept  
     {
-        std::swap(m_handle, o.m_handle);
         std::swap(m_alloc, o.m_alloc);
         std::swap(m_alloc_info, o.m_alloc_info);
         std::swap(m_mapped_data, o.m_mapped_data);
@@ -100,7 +99,6 @@ private:
     }
 
 public:
-    const Handle* get()           const;
     const uint8_t* get_data()     const;
     uint8_t *get_mapped_data()    const;
     VkDeviceMemory get_memory()   const;
@@ -111,13 +109,6 @@ public:
     bool     mapped() const;
     void     flush(VkDeviceSize, VkDeviceSize);
 
-    // this requiers VMA 3.1 or newer !!!!
-    // size_t update(const void* data, size_t size, size_t offset = 0)
-    // {
-    //     // copies and flushes; leaves existing mappings alone
-    //     VkResult result = vmaCopyMemoryToAllocation(get_memory_allocator(), data, m_alloc, offset, size);
-    //     return result == VK_SUCCESS ? size : 0;
-    // }
 
     //these need to change 
     size_t update(const uint8_t* data, size_t size, size_t offset = 0);
@@ -143,7 +134,6 @@ public:
     void set_allocation(VmaAllocation alloc);
     void set_alloc_mem_props();
 private:
-    Handle                  m_handle;
     VmaAllocationCreateInfo m_alloc_create_info = {};
 	VmaAllocation           m_alloc             = VK_NULL_HANDLE;
     VmaAllocationInfo       m_alloc_info        = {};
@@ -161,11 +151,11 @@ private:
 
 
 template <typename Handle>
-VkResult Allocated<Handle>::create(const typename AllocOps::CreateInfo& info,
+VkResult Allocated<Handle>::create(Handle& handle, const typename AllocOps::CreateInfo& info,
                 const VmaAllocationCreateInfo& alloc_info)
 {
-    destroy();
-    VkResult result = AllocOps::create(&info, &alloc_info, &m_handle, &m_alloc, &m_alloc_info);
+    destroy(handle);
+    VkResult result = AllocOps::create(&info, &alloc_info, &handle, &m_alloc, &m_alloc_info);
     if (result == VK_SUCCESS)
     {
         m_mapped_data = static_cast<uint8_t*>(m_alloc_info.pMappedData);
@@ -175,40 +165,31 @@ VkResult Allocated<Handle>::create(const typename AllocOps::CreateInfo& info,
 }
 
 template <typename Handle>
-VkResult Allocated<Handle>::create(const typename AllocOps::CreateInfo& create_info)
+VkResult Allocated<Handle>::create(Handle& handle,const typename AllocOps::CreateInfo& create_info)
 { 
-    destroy();
-    return AllocOps::create(&create_info, &m_alloc_create_info, 
-    &m_handle, &m_alloc, &m_alloc_info); 
+    destroy(handle);
+    // return AllocOps::create(&create_info, &m_alloc_create_info, 
+    // &handle, &m_alloc, &m_alloc_info); 
+
+    m_alloc_create_info.usage =  VMA_MEMORY_USAGE_AUTO;
+    return create(handle, create_info, m_alloc_create_info); 
 
 }
 
 template <typename Handle>
-void Allocated<Handle>::destroy() 
+void Allocated<Handle>::destroy(Handle& handle) 
 { 
-    // if(m_handle != nullptr)
-    // {
-    //     AllocOps::destroy(m_handle, m_alloc);
-    //     m_handle = VK_NULL_HANDLE;
-    //     m_alloc            = VK_NULL_HANDLE;
-    // }
+
 
     if (m_alloc != VK_NULL_HANDLE)
     {
         unmap();
-        AllocOps::destroy(m_handle, m_alloc);
+        AllocOps::destroy(handle, m_alloc);
     }
-    m_handle      = VK_NULL_HANDLE;
     m_alloc       = VK_NULL_HANDLE;
     m_alloc_info  = {};
     m_mapped_data = nullptr;
     m_persistent  = false;
-}
-
-template <typename Handle>
-inline const Handle* Allocated<Handle>::get() const
-{
-    return &m_handle;
 }
 
 template <typename Handle>

@@ -17,5 +17,5 @@ void Renderer::render()
 
 void Renderer::shutdown()
 {
-    
+    m_RHI->shutdown();
 }

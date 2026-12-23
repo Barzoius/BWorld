@@ -10,6 +10,8 @@
 #include "VulkanCommand/VulkanCommandPool.hpp"
 #include "VulkanCommand/VulkanCommandList.hpp"
 
+#include "VulkanResources/VulkanImage.hpp"
+
 #include "VulkanSyncronization/VulkanBarrier.hpp"
 
 
@@ -17,7 +19,8 @@ VulkanRHI::VulkanRHI(const VulkanRHIInitInfo& info)
 :
 DynamicRHI(info.window), m_extensions(info.extensions)
 {
-    
+
+
 }
 
 VulkanRHI::~VulkanRHI() = default;
@@ -32,8 +35,10 @@ void VulkanRHI::initialize()
     m_device = std::make_unique<VulkanDevice>(*m_instance);
     m_device->initialize();
 
-    m_allocator = std::make_unique<VulkanAllocator>();
-    m_allocator -> initialize(*m_device, *m_instance);
+    // m_allocator = std::make_unique<VulkanAllocator>();
+    // m_allocator -> initialize(*m_device, *m_instance);
+
+    initialize_vma_allocator(*m_device, *m_instance);
 
     SwapchainDescriptor desc;
     desc.width = m_window.get_framebuffer_width();
@@ -43,6 +48,7 @@ void VulkanRHI::initialize()
 
     m_swapchain = std::make_unique<VulkanSwapchain>(desc, m_device->get_swapchain_details(), *this);
 
+
     m_frame_resources.resize(MAX_FRAMES_IN_FLIGHT);
     for(int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
     {
@@ -51,10 +57,35 @@ void VulkanRHI::initialize()
     };
 
     m_swapchain->create_swapchain(m_device->get_logical_handle(), m_instance->get_surface());
+
+
+    {
+        std::unique_ptr<VulkanTexture> test_texture;
+
+        TextureDesc depth_desc{};
+        depth_desc.width       = m_swapchain->get_width();
+        depth_desc.height      = m_swapchain->get_height();
+        depth_desc.depth       = 1;
+        depth_desc.mip_levels  = 1;
+        depth_desc.array_layers = 1;
+        depth_desc.sample_count = 1;
+
+        depth_desc.dimension = TextureDimension::Tex2D;
+        depth_desc.format    = Format::D32_SFLOAT_S8_UINT;
+
+        depth_desc.usage = TextureUsage::DepthStencil |
+                        TextureUsage::Sampled;
+
+        depth_desc.initial_state = ResourceState::Undefined;
+        depth_desc.keep_initial_state = false;
+
+        test_texture = std::make_unique<VulkanTexture>(*m_device, depth_desc);
+    }
 }
 
 void VulkanRHI::shutdown()
 {
+    destroy_vma_allocator();
 }
 
 
@@ -90,6 +121,7 @@ void VulkanRHI::begin_frame()
     barriers.flush(m_frame_resources[frame_index].s_cmd_list->get_buffer());
 
 
+    //begin render;
 
     
     m_frame_resources[frame_index].s_cmd_list->end();

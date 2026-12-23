@@ -1,30 +1,33 @@
 #pragma once
 
+#include "RHITextureView.hpp"
 #include "VulkanImage.hpp"
 
-class VulkanImageView
+
+class VulkanImageView : public RHITextureView
 {
 public:
-    VulkanImageView(VulkanImage &img, VkImageViewType type, VkFormat format = VK_FORMAT_UNDEFINED,
-              uint32_t mip_level = 0,    uint32_t array_layer = 0, 
-              uint32_t n_mip_levels = 0, uint32_t n_array_layers = 0);
+    VulkanImageView(VkDevice, VulkanTexture&, TextureViewDesc&);
 
-    VulkanImageView(VulkanImageView &) = delete;
-    VulkanImageView(VulkanImageView &&other);
+    VulkanImageView(VulkanImageView &)       = delete;
+    VulkanImageView(VulkanImageView &&other) = delete;
     ~VulkanImageView();
 
     VulkanImageView & operator = (const VulkanImageView &) = delete;
     VulkanImageView & operator = (VulkanImageView &&)      = delete;
 
-    void set_image(VulkanImage &image);
-    
+    void set_image(VulkanTexture &image);
+
+    VkImageView              get_handle()             const;
     VkFormat                 get_format()             const;
     VkImageSubresourceRange  get_subresource_range()  const;
     VkImageSubresourceLayers get_subresource_layers() const;
-    const VulkanImage &      get_image()              const;
+
+    VulkanTexture &      get_image();
+    const VulkanTexture& get_image() const;  
 private:
+    VkDevice                m_device = VK_NULL_HANDLE;
     VkImageView             m_handle = VK_NULL_HANDLE;
-    VulkanImage*            m_image{};
     VkFormat                m_format;
     VkImageSubresourceRange m_subresource_range;
 };

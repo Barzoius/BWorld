@@ -5,6 +5,7 @@
 #include <cassert>
 #include <vector>
 
+#include "VulkanChecks.hpp"
 
 struct Usage
 {

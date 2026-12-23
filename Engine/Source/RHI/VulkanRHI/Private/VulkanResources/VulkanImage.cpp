@@ -1,7 +1,7 @@
 #include "VulkanImage.hpp"
 #include "VulkanDevice.hpp"
 
-VulkanTexture::VulkanTexture(VulkanDevice& dev, const TextureDesc& desc) 
+VulkanTexture::VulkanTexture(VulkanDevice& dev, TextureDesc& desc) 
 : RHITexture(desc), m_device(dev)
 {
     const bool is_cube = desc.dimension == TextureDimension::Cube ||
@@ -50,11 +50,14 @@ VulkanTexture::VulkanTexture(VulkanDevice& dev, const TextureDesc& desc)
         m_create_info.flags        |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
         m_create_info.pNext         = &format_list;
     }
+    
+    m_allocation = std::make_unique<Allocated<VkImage>>();
+    m_allocation->create(m_handle, m_create_info);
 
     m_create_info.pNext = nullptr;
 }
 
 VulkanTexture::~VulkanTexture()
 {
-
+    m_allocation->destroy(m_handle);
 }

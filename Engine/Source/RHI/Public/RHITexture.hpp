@@ -10,7 +10,7 @@ public:
 
     static void load(const char *path, Format format = Format::UNDEFINED);
 
-    const TextureDesc  get_desc()    const { return m_desc; }
+    TextureDesc        get_desc()    const { return m_desc; }
     TextureUsage       get_usage()   const { return m_desc.usage; }
     uint32_t           get_height()  const { return m_desc.height; }
     uint32_t           get_width()   const { return m_desc.width; }

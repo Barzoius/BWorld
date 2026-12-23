@@ -11,16 +11,17 @@ class VulkanImageView;
 class VulkanTexture : public RHITexture
 {
 public:
-    VulkanTexture(VulkanDevice&, const TextureDesc&);
+    VulkanTexture(VulkanDevice&, TextureDesc&);
 
     VulkanTexture(const VulkanTexture &) = delete;
-    VulkanTexture(VulkanTexture &&other) noexcept;
+    //VulkanTexture(VulkanTexture &&other) noexcept;
     ~VulkanTexture() override;
 
     VulkanTexture &operator = (const VulkanTexture &) = delete;
 	VulkanTexture &operator = (VulkanTexture &&)      = delete;
 
     std::unordered_set<VulkanImageView*> & get_views();
+    VkImage get_handle() const { return m_handle; }
 private:
     VkImageCreateInfo & get_create_info();
 private:
