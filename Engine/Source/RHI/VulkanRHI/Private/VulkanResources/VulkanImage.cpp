@@ -52,7 +52,13 @@ VulkanTexture::VulkanTexture(VulkanDevice& dev, TextureDesc& desc)
     }
     
     m_allocation = std::make_unique<Allocated<VkImage>>();
-    m_allocation->create(m_handle, m_create_info);
+    m_allocation -> set_alloc_info(desc.memory_desc);
+
+    VK_ASSERT_MSG
+    (
+        m_allocation->create(m_handle, m_create_info), 
+        "image creation failed"
+    );
 
     m_create_info.pNext = nullptr;
 }

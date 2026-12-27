@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <memory>
 
+#include "RHIDefinitions.hpp"
+
 // class DynamicRHI;
 // extern DynamicRHI* pDynamicRHI;
 
@@ -19,6 +21,8 @@ public:
     virtual void shutdown() = 0;
 
     virtual void begin_frame() = 0;
+    virtual void begin_rendering(RHIRenderingInfo) = 0;
+    virtual void end_rendering()   = 0;
     virtual void end_frame() = 0;
     virtual void present() = 0;
 

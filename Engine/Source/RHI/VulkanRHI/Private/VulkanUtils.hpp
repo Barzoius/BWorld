@@ -142,3 +142,4 @@ constexpr VkImageAspectFlags aspect_from_format(VkFormat format)
         return VK_IMAGE_ASPECT_COLOR_BIT;
     }
 }
+

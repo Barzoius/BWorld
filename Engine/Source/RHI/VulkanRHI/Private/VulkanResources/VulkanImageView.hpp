@@ -1,20 +1,23 @@
 #pragma once
 
 #include "RHITextureView.hpp"
-#include "VulkanImage.hpp"
+
+#include <vulkan/vulkan.h>
+
+class VulkanTexture;
 
 
-class VulkanImageView : public RHITextureView
+class VulkanTextureView : public RHITextureView
 {
 public:
-    VulkanImageView(VkDevice, VulkanTexture&, TextureViewDesc&);
+    VulkanTextureView(VkDevice, TextureViewDesc&);
 
-    VulkanImageView(VulkanImageView &)       = delete;
-    VulkanImageView(VulkanImageView &&other) = delete;
-    ~VulkanImageView();
+    VulkanTextureView(VulkanTextureView &)       = delete;
+    VulkanTextureView(VulkanTextureView &&other) = delete;
+    ~VulkanTextureView();
 
-    VulkanImageView & operator = (const VulkanImageView &) = delete;
-    VulkanImageView & operator = (VulkanImageView &&)      = delete;
+    VulkanTextureView & operator = (const VulkanTextureView &) = delete;
+    VulkanTextureView & operator = (VulkanTextureView &&)      = delete;
 
     void set_image(VulkanTexture &image);
 

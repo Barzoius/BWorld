@@ -82,12 +82,14 @@ namespace texture_presets
 
     constexpr TextureDesc color_target(uint32_t w, uint32_t h, Format format = Format::R8G8B8A8_UNORM)
     {
-        return attachment_2d
+        TextureDesc desc = attachment_2d
         (
-            w, h, 
-            format, 
+            w, h,
+            format,
             TextureUsage::ColorTarget | TextureUsage::Sampled
         );
+        desc.memory_desc.dedicated = true; // large, recreated on resize
+        return desc;
     }
 
     constexpr TextureDesc hdr_target(uint32_t w, uint32_t h)
@@ -97,11 +99,27 @@ namespace texture_presets
 
     constexpr TextureDesc depth_buffer(uint32_t w, uint32_t h)
     {
-        return attachment_2d
+        TextureDesc desc = attachment_2d
         (
-            w, h, 
+            w, h,
             Format::D32_SFLOAT_S8_UINT,
             TextureUsage::DepthStencil | TextureUsage::Sampled
         );
+        desc.memory_desc.dedicated = true;
+        return desc;
     }
+
+    // depth that is never sampled or stored after the pass
+    constexpr TextureDesc transient_depth(uint32_t w, uint32_t h)
+    {
+        TextureDesc desc = attachment_2d
+        (
+            w, h,
+            Format::D32_SFLOAT_S8_UINT,
+            TextureUsage::DepthStencil
+        );
+        desc.memory_desc.access = MemoryAccess::Transient;
+        return desc;
+    }
+
 }

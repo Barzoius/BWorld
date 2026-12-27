@@ -15,6 +15,7 @@ add_library(VulkanRHI STATIC
     Private/VulkanDevice.cpp
     Private/VulkanDeviceFeatures.cpp
     Private/VulkanSwapchain.cpp
+    Private/VulkanQueue.hpp
 
     Private/VulkanCommand/VulkanCommandList.cpp
     Private/VulkanCommand/VulkanCommandPool.cpp

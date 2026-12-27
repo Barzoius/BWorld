@@ -9,8 +9,8 @@ public:
     const TextureViewDesc& get_desc()    const { return m_desc; }
 
 protected:
-    RHITextureView(RHITexture& texture, const TextureViewDesc& desc)
-        : RHIResource("TextureView"), m_texture(&texture), m_desc(desc) {}  
+    RHITextureView(const TextureViewDesc& desc)
+        : RHIResource("TextureView"), m_texture(desc.texture), m_desc(desc) {}  
 
     RHITexture*     m_texture;  
     TextureViewDesc m_desc;

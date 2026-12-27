@@ -1,16 +1,22 @@
 #include "VulkanImageView.hpp"
+#include "VulkanImage.hpp"
 #include "VulkanUtils.hpp"
 
-VulkanImageView::VulkanImageView(VkDevice dev, VulkanTexture& img, TextureViewDesc& desc)
-: RHITextureView(img, desc), m_device(dev)
+
+VulkanTextureView::VulkanTextureView(VkDevice dev, TextureViewDesc& desc)
+: RHITextureView(desc), m_device(dev)
 {
+    assert(desc.texture);
+    auto* img = static_cast<VulkanTexture*>(desc.texture);
+
+
     const Format format = desc.format == Format::UNDEFINED
-        ? img.get_desc().format
+        ? img->get_desc().format
         : desc.format;
 
     VkImageViewCreateInfo info{};
     info.sType    = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-    info.image    = img.get_handle(); 
+    info.image    = img->get_handle(); 
     info.viewType = desc.layerCount > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY
                                         : VK_IMAGE_VIEW_TYPE_2D;
     info.format   = to_vk_format(format); 
@@ -40,34 +46,34 @@ VulkanImageView::VulkanImageView(VkDevice dev, VulkanTexture& img, TextureViewDe
 
 }
 
-VulkanImageView::~VulkanImageView()
+VulkanTextureView::~VulkanTextureView()
 {
     if (m_handle != VK_NULL_HANDLE)
         vkDestroyImageView(m_device, m_handle, nullptr);
 }
 
 
-VkImageView VulkanImageView::get_handle() const
+VkImageView VulkanTextureView::get_handle() const
 {
     return m_handle;
 }
 
-VkFormat VulkanImageView::get_format() const
+VkFormat VulkanTextureView::get_format() const
 {
     return m_format;
 }
 
-VkImageSubresourceRange VulkanImageView::get_subresource_range() const
+VkImageSubresourceRange VulkanTextureView::get_subresource_range() const
 {
     return m_subresource_range;
 }
     
-VulkanTexture & VulkanImageView::get_image()
+VulkanTexture & VulkanTextureView::get_image()
 {
     return static_cast<VulkanTexture&>(get_texture());
 }
 
-const VulkanTexture & VulkanImageView::get_image() const
+const VulkanTexture & VulkanTextureView::get_image() const
 {
     return static_cast<const VulkanTexture&>(get_texture());
 }

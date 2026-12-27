@@ -37,8 +37,8 @@ void VulkanCommandList::end()
 
 void VulkanCommandList::begin_rendering(const RHIRenderingInfo& info)
 {
-    if(info.width == 0 || info.height == 0)
-        VK_NO_RESULT_MSG("Invalid rendering extent!");
+    // if(info.width == 0 || info.height == 0)
+    //     VK_NO_RESULT_MSG("Invalid rendering extent!");
 
     std::vector<VkRenderingAttachmentInfo> colorAttachments;
     colorAttachments.reserve(info.colorAttachments.size());

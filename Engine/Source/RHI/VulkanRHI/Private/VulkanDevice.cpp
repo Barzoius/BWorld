@@ -3,11 +3,18 @@
 
 #include "VulkanChecks.hpp"
 
+#include "VulkanQueue.hpp"
+
 #include <algorithm>
 #include <set>
 
 VulkanDevice::VulkanDevice(VulkanInstance& i) : m_instance(i) {}
 
+
+VulkanDevice::~VulkanDevice()
+{
+   
+}
 
 void VulkanDevice::initialize()
 {
@@ -25,6 +32,8 @@ void VulkanDevice::initialize()
     m_features.configure();
 
     create_logical_device();
+
+    create_queues();
 }
 
 void VulkanDevice::destroy()
@@ -240,6 +249,49 @@ bool VulkanDevice::check_swapchain_support(VkPhysicalDevice device)
            !m_swapchain_details.present_modes.empty();
 }
 
+
+void VulkanDevice::create_queues()
+{
+    const std::set<uint32_t> families = 
+    {
+        m_indices.s_graphics.value(), 
+        m_indices.s_compute.value(),
+        m_indices.s_present.value(), 
+        m_indices.s_transfer.value(),
+        m_indices.s_universal.value()
+    };
+
+    std::cout<<"SIZE: "<< families.size() <<"\n";
+
+    std::vector<VkDeviceQueueCreateInfo> queue_infos;
+    for (uint32_t family : families)
+    {
+        VkDeviceQueueCreateInfo info
+        { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO };
+        info.queueFamilyIndex = family;
+        info.queueCount = 1; // maybe make this configurable 
+        info.pQueuePriorities = &m_queue_priority;
+        queue_infos.push_back(info);
+    }
+
+    std::unordered_map<uint32_t, VulkanQueue*> by_family;
+
+    for (uint32_t family : families)
+    {
+        auto& queue = m_queues.emplace_back
+        (std::make_unique<VulkanQueue>(m_logical_handle, family));
+        by_family.emplace(family, queue.get());
+    }
+
+
+    m_graphics_queue  = by_family.at(m_indices.s_graphics.value());
+    m_compute_queue   = by_family.at(m_indices.s_compute.value());
+    m_transfer_queue  = by_family.at(m_indices.s_transfer.value());
+    m_present_queue   = by_family.at(m_indices.s_present.value());
+
+    m_universal_queue = by_family.at(m_indices.s_universal.value());
+
+}
 
 
 void VulkanDevice::find_queue_families(VkPhysicalDevice device)

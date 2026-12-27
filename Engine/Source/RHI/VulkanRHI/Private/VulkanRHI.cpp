@@ -11,6 +11,8 @@
 #include "VulkanCommand/VulkanCommandList.hpp"
 
 #include "VulkanResources/VulkanImage.hpp"
+#include "VulkanResources/VulkanImageView.hpp"
+
 
 #include "VulkanSyncronization/VulkanBarrier.hpp"
 
@@ -79,7 +81,23 @@ void VulkanRHI::initialize()
         depth_desc.initial_state = ResourceState::Undefined;
         depth_desc.keep_initial_state = false;
 
+        depth_desc.memory_desc.access    = MemoryAccess::GpuOnly;
+        depth_desc.memory_desc.dedicated = true;
+
         test_texture = std::make_unique<VulkanTexture>(*m_device, depth_desc);
+
+        TextureViewDesc view_desc{test_texture.get()};
+        view_desc.format     = Format::UNDEFINED; 
+        view_desc.baseMip    = 0;
+        view_desc.mipCount   = 1;
+        view_desc.baseLayer  = 0;
+        view_desc.layerCount = 1;
+
+
+        std::unique_ptr<VulkanTextureView> test_view;
+        test_view = std::make_unique<VulkanTextureView>(m_device->get_logical_handle(), view_desc);
+
+
     }
 }
 
@@ -123,10 +141,30 @@ void VulkanRHI::begin_frame()
 
     //begin render;
 
+
+
+    //end render
+
+
+    barriers.image(swap_image,
+                usage::color_attachment,  
+                usage::present);       
+    barriers.flush(m_frame_resources[frame_index].s_cmd_list->get_buffer());
+
     
     m_frame_resources[frame_index].s_cmd_list->end();
 
     //std::cout<<"FRAME INDEX: " << frame_index<<"\n";
+
+}
+
+void VulkanRHI::begin_rendering(RHIRenderingInfo info)
+{
+    std::cout<<"SIZE: "<< info.depthAttachment->view.texture->get_height()<<"\n";
+}
+
+void VulkanRHI::end_rendering()
+{
 
 }
 

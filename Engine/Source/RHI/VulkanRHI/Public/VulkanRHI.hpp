@@ -29,6 +29,12 @@ public:
     void shutdown() override;
 
     void begin_frame() override;
+    // wait on the current frame
+    // acquire the next swapchain img
+    // reset semaphore
+    // reset and begin buffer
+    void begin_rendering(RHIRenderingInfo) override;
+    void end_rendering() override;
     void end_frame()   override;
     void present()     override;
 

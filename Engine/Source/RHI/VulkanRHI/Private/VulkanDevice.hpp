@@ -13,7 +13,9 @@
 #include "VulkanUtils.hpp"
 
 
+
 class VulkanInstance;
+class VulkanQueue;
 
 
 static constexpr const char* REQUIRED_DEVICE_EXTENSIONS[] = {
@@ -50,7 +52,7 @@ private:
 
 public:
     explicit VulkanDevice(VulkanInstance&);
-    ~VulkanDevice() = default;
+    ~VulkanDevice();
 
     VulkanDevice(const VulkanDevice&)             = delete;
     VulkanDevice & operator=(const VulkanDevice&) = delete;
@@ -71,8 +73,11 @@ private:
     
     void find_queue_families(VkPhysicalDevice);
 
+    void create_queues();
+
     void log_in_use_device_info() const;
     void log_all_devices_info()   const;
+
 
 
     void get_physical_device_info();
@@ -116,4 +121,13 @@ private:
         }
 
     } m_indices;
+
+
+    std::vector<std::unique_ptr<VulkanQueue>> m_queues;
+    VulkanQueue* m_graphics_queue  = nullptr;     
+    VulkanQueue* m_compute_queue   = nullptr;
+    VulkanQueue* m_transfer_queue  = nullptr;
+    VulkanQueue* m_present_queue   = nullptr;
+
+    VulkanQueue* m_universal_queue = nullptr;
 };

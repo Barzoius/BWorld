@@ -6,7 +6,7 @@
 #include <unordered_set>
 
 class VulkanDevice;
-class VulkanImageView;
+class VulkanTextureView;
 
 class VulkanTexture : public RHITexture
 {
@@ -20,7 +20,7 @@ public:
     VulkanTexture &operator = (const VulkanTexture &) = delete;
 	VulkanTexture &operator = (VulkanTexture &&)      = delete;
 
-    std::unordered_set<VulkanImageView*> & get_views();
+    std::unordered_set<VulkanTextureView*> & get_views();
     VkImage get_handle() const { return m_handle; }
 private:
     VkImageCreateInfo & get_create_info();
@@ -33,7 +33,7 @@ private:
 
     VkImageSubresource              m_subresource{};
 
-    std::unordered_set<VulkanImageView*>  m_views;
+    std::unordered_set<VulkanTextureView*>  m_views;
     std::unique_ptr<Allocated<VkImage>>   m_allocation;
 };
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "VMA/vk_mem_alloc.hpp"
-
+#include "RHIDefinitions.hpp"
 #include "VulkanChecks.hpp"
 
 class VulkanDevice;
@@ -89,6 +89,11 @@ public:
                     const VmaAllocationCreateInfo& alloc_info);
     VkResult create(Handle&,const typename AllocOps::CreateInfo& create_info);
     void     destroy(Handle&);
+
+    void set_alloc_info(MemoryDesc desc)
+    {
+        m_alloc_create_info = to_vma_alloc_info(desc);
+    }
 private:
     void swap(Allocated& o) noexcept  
     {
@@ -127,6 +132,9 @@ public:
 	size_t update(std::vector<T> const &data, size_t offset = 0)
 	{
 		return update(data.data(), data.size() * sizeof(T), offset);
+
+        VmaAllocationCreateInfo i = {};
+
 	}
 
     VmaAllocation     get_allocation() const;
@@ -313,3 +321,41 @@ inline size_t Allocated<Handle>::update(const char* data, size_t size, size_t of
 	return update(reinterpret_cast<const uint8_t *>(data), size, offset);
 }
 
+
+
+
+
+inline VmaAllocationCreateInfo to_vma_alloc_info(const MemoryDesc& desc)
+{
+    VmaAllocationCreateInfo info{};
+    info.usage = VMA_MEMORY_USAGE_AUTO;
+
+    switch (desc.access)
+    {
+    case MemoryAccess::GpuOnly:
+        info.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+        break;
+    case MemoryAccess::Upload:
+        info.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT
+                   | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+        break;
+    case MemoryAccess::Dynamic:
+        info.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+        info.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT
+                   | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+        break;
+    case MemoryAccess::Readback:
+        info.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST;
+        info.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT
+                   | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+        break;
+    case MemoryAccess::Transient:
+        info.usage = VMA_MEMORY_USAGE_GPU_LAZILY_ALLOCATED;
+        break;
+    }
+
+    if (desc.dedicated)
+        info.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+
+    return info;
+}

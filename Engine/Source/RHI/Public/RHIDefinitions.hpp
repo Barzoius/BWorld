@@ -65,6 +65,21 @@ enum class MemoryIntent : uint8_t
 };
 
 
+enum class MemoryAccess : uint8_t
+{
+    GpuOnly,    // textures, render targets, static meshes
+    Upload,     // staging: CPU writes, GPU copies from it
+    Dynamic,    // CPU writes often, GPU reads directly (per-frame uniforms)
+    Readback,   // GPU writes, CPU reads
+    Transient   // attachments that never need to be stored (tilers)
+};
+
+struct MemoryDesc
+{
+    MemoryAccess access    = MemoryAccess::GpuOnly;
+    bool         dedicated = false;   // large or frequently resized resources
+};
+
 enum class BufferUsage : uint32_t 
 { 
 	None=0, 
@@ -131,15 +146,6 @@ enum class ResourceState : uint32_t
 };
 
 
-struct TextureViewDesc
-{
-    Format format = Format::UNDEFINED;   // = same as the texture
-    uint32_t baseMip = 0;   
-	uint32_t mipCount = 1;
-    uint32_t baseLayer = 0;
-	uint32_t layerCount = 1;
-};
-
 
 struct TextureDesc 
 {
@@ -158,6 +164,9 @@ struct TextureDesc
 
   	std::array<Format,4> view_formats{};  // mutable-format - typeless compatibility
 
+
+	MemoryDesc memory_desc{};
+
   	bool operator==(const TextureDesc&) const = default;
 };
 
@@ -174,18 +183,35 @@ struct BufferDesc
 {
   uint64_t      size = 0;  
   BufferUsage   usage{};  
-  MemoryIntent  memory = MemoryIntent::GpuOnly;
+  //MemoryIntent  memory = MemoryIntent::GpuOnly;
   uint32_t      stride = 0;  
   Format        format = Format::UNDEFINED;   
   ResourceState initial_state = ResourceState::Common;  
 
   bool keep_initial_state = false;
 
+  MemoryDesc memory_desc{};
+
   bool operator==(const BufferDesc&) const = default;
 };
 
 
 class RHITextureView;
+
+class RHITexture;
+
+
+struct TextureViewDesc
+{
+	RHITexture* texture;
+    Format format = Format::UNDEFINED;   // = same as the texture
+    uint32_t baseMip = 0;   
+	uint32_t mipCount = 1;
+    uint32_t baseLayer = 0;
+	uint32_t layerCount = 1;
+
+	TextureViewDesc(RHITexture *texture): texture(texture) {};
+};
 
 
 enum class RHILoadOperation
@@ -211,7 +237,9 @@ struct RHIClearColor
 
 struct RHIColorAttachment
 {
-    RHITextureView* texture = nullptr;
+    //RHITextureView* texture = nullptr;
+
+	TextureViewDesc view;
 
     RHILoadOperation loadOp = RHILoadOperation::Clear;
     RHIStoreOperation storeOp = RHIStoreOperation::Store;
@@ -221,19 +249,21 @@ struct RHIColorAttachment
 
 struct RHIDepthAttachment
 {
-    RHITextureView* texture = nullptr;
+    //RHITextureView* texture = nullptr;
 
+	TextureViewDesc view;
+	
     RHILoadOperation loadOp  = RHILoadOperation::Clear;
     RHIStoreOperation storeOp = RHIStoreOperation::Store;
 
-    float clearDepth = 1.0f;
+    float    clearDepth = 1.0f;
     uint32_t clearStencil = 0;
 };
 
 struct RHIRenderingInfo
 {
-    uint32_t width = 0;
-    uint32_t height = 0;
+    // uint32_t width = 0;
+    // uint32_t height = 0;
 
     std::vector<RHIColorAttachment> colorAttachments;
 
