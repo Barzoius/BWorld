@@ -148,8 +148,11 @@ bool GLFWWindow::update_resolution()
 }
 
 void GLFWWindow::s_framebuffer_resize_callback(GLFWwindow* win, int w, int h)
-{
+{    
+
+    
     GLFWWindow* window = static_cast<GLFWWindow*>(glfwGetWindowUserPointer(win));
+
 
     if (window) window->m_resized = true;
 }

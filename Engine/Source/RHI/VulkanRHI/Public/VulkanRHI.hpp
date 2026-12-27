@@ -39,8 +39,12 @@ public:
     void present()     override;
 
     VulkanDevice* get_device() const;
+    VulkanInstance* get_instance() const { return m_instance.get();}
 
     VulkanSemaphore& get_image_acquire_semaphore() const;
+
+private:
+    bool recreate_swapchain();
 
 private:
     std::vector<const char*> m_extensions;
@@ -49,21 +53,26 @@ private:
     std::unique_ptr<VulkanDevice>    m_device;
     std::unique_ptr<VulkanSwapchain> m_swapchain;
     std::unique_ptr<VulkanAllocator> m_allocator;
+
+    bool m_swapchain_dirty = false;
 private:
     struct frame_data
     {
         std::unique_ptr<VulkanCommandPool> s_cmd_pool;
         std::unique_ptr<VulkanCommandList> s_cmd_list;
-        // std::unique_ptr<VulkanSemaphore>   s_img_aquire_smph; 
-        // std::unique_ptr<VulkanSemaphore>   s_rebder_finsih_smph;
+        std::unique_ptr<VulkanSemaphore>   s_img_aquire_smph; 
+
+        float                              s_test_color = 0.0f;
         //maybe a fence too
     };
     std::vector<frame_data> m_frame_resources;
 
+    std::vector<std::unique_ptr<VulkanSemaphore>> m_render_finished_smphs;
+
     uint32_t m_frame_index     = 0;
     uint64_t next_signal_value = MAX_FRAMES_IN_FLIGHT + 1;
 
-    //std::unique_ptr<VulkanSemaphore> m_CG_smph = nullptr; // cpu-gpu
+    std::unique_ptr<VulkanSemaphore> m_CG_smph; // cpu-gpu
     //std::vector<VkSemaphore> m_render_finished_smphs;//should move to swapcha
 
 private:

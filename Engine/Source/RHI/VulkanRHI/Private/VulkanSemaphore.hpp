@@ -5,7 +5,7 @@
 class VulkanSemaphore
 {
 public:
-    explicit VulkanSemaphore(VkDevice device);
+    explicit VulkanSemaphore(VkDevice device, VkSemaphoreType type = VK_SEMAPHORE_TYPE_BINARY, uint64_t initial_value = 0);
     ~VulkanSemaphore();
 
     void destroy();

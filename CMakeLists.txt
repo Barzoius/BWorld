@@ -35,6 +35,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     # Core souce
     Engine/Source/Core/Log/Private/Logger.cpp
 
+    # Math Source
+    Engine/Source/Math/Random.cpp
 
     # Utility source
     Engine/Source/Utility/Private/MappedFile_win32.cpp
@@ -73,6 +75,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     Eninge/Source/Core
     Engine/Source/Core/Log/Public
     Engine/Source/Utility/Public
+
 
 )
 

@@ -122,7 +122,7 @@ private:
 
     } m_indices;
 
-
+private:
     std::vector<std::unique_ptr<VulkanQueue>> m_queues;
     VulkanQueue* m_graphics_queue  = nullptr;     
     VulkanQueue* m_compute_queue   = nullptr;
@@ -130,4 +130,10 @@ private:
     VulkanQueue* m_present_queue   = nullptr;
 
     VulkanQueue* m_universal_queue = nullptr;
+public:
+    VulkanQueue& get_graphics_queue()  const { return *m_graphics_queue; }
+    VulkanQueue& get_transfer_queue()  const { return *m_transfer_queue; }
+    VulkanQueue& get_compute_queue()   const { return *m_compute_queue; }
+    VulkanQueue& get_present_queue()   const { return *m_present_queue; }
+    VulkanQueue& get_universal_queue() const { return *m_universal_queue; }
 };

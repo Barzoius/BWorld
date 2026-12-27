@@ -32,13 +32,26 @@ public:
         );
     }
 
+    VkResult submit(const VkSubmitInfo2 submit, VkFence fence = VK_NULL_HANDLE)
+    {
+        std::scoped_lock lock(m_mutex);
+
+        return vkQueueSubmit2
+        (
+            m_handle, 
+            1, 
+            &submit, 
+            fence
+        );
+    }
+
     VkResult wait()
     {
         std::scoped_lock lock(m_mutex);
         return vkQueueWaitIdle(m_handle);
     }
 
-    VkQueue get_handle()  const { return m_handle; }
+    VkQueue  get_handle()  const { return m_handle; }
     uint32_t get_family() const { return m_family; }
 
 private:

@@ -13,6 +13,33 @@ struct SwapchainDetails
     std::vector<VkPresentModeKHR>   present_modes;
 };
 
+inline SwapchainDetails query_swapchain_details(VkPhysicalDevice device, VkSurfaceKHR surface)
+{
+    SwapchainDetails details;
+
+    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(device, surface, &details.capabilities);
+
+    uint32_t formatCount;
+    vkGetPhysicalDeviceSurfaceFormatsKHR(device, surface, &formatCount, nullptr);
+
+    if (formatCount != 0)
+    {
+        details.formats.resize(formatCount);
+        vkGetPhysicalDeviceSurfaceFormatsKHR(device, surface, &formatCount, details.formats.data());
+    }
+
+    uint32_t presentModeCount;
+    vkGetPhysicalDeviceSurfacePresentModesKHR(device, surface, &presentModeCount, nullptr);
+
+    if (presentModeCount != 0)
+    {
+        details.present_modes.resize(presentModeCount);
+        vkGetPhysicalDeviceSurfacePresentModesKHR(device, surface, &presentModeCount, details.present_modes.data());
+    }
+
+    return details;
+}
+
 
 inline VkDeviceSize aligned_size(VkDeviceSize value, VkDeviceSize alignment)
 {

@@ -3,13 +3,13 @@
 #include "VulkanConstants.hpp"
 
 
-VulkanSemaphore::VulkanSemaphore(VkDevice device) : m_device(device)
+VulkanSemaphore::VulkanSemaphore(VkDevice device, VkSemaphoreType type, uint64_t initial_value) : m_device(device)
 {
     VkSemaphoreTypeCreateInfo smph_type_info
     {
         .sType         = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
-        .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE,
-        .initialValue  = MAX_FRAMES_IN_FLIGHT
+        .semaphoreType = type,
+        .initialValue  = initial_value
     };
 
     VkSemaphoreCreateInfo create_info{};

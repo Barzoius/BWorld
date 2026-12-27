@@ -1,9 +1,15 @@
 #include "../Public/Renderer.hpp"
 #include "RHI/Public/RHITexture.hpp"
 
+
+
+#include "Math/Random.hpp"
+
 void Renderer::initialize(RHIInterfaceType api, Window& wnd)
 {
 
+
+  
     m_RHI = initialize_RHI(api, wnd);
 
     m_RHI -> initialize();

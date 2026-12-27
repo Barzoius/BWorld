@@ -7,6 +7,7 @@
 #include "VulkanUtils.hpp"
 #include "VulkanConstants.hpp"
 #include "VulkanSemaphore.hpp"
+#include "VulkanQueue.hpp"
 #include "VulkanCommand/VulkanCommandPool.hpp"
 #include "VulkanCommand/VulkanCommandList.hpp"
 
@@ -15,6 +16,8 @@
 
 
 #include "VulkanSyncronization/VulkanBarrier.hpp"
+
+#include "../../Math/Random.hpp"    
 
 
 VulkanRHI::VulkanRHI(const VulkanRHIInitInfo& info)
@@ -25,7 +28,17 @@ DynamicRHI(info.window), m_extensions(info.extensions)
 
 }
 
-VulkanRHI::~VulkanRHI() = default;
+VulkanRHI::~VulkanRHI() 
+{
+    if (m_device)
+        vkDeviceWaitIdle(m_device->get_logical_handle());
+
+    m_frame_resources.clear();
+    m_render_finished_smphs.clear();
+    m_CG_smph.reset();
+    m_swapchain.reset();
+    m_device.reset();
+};
 
 
 void VulkanRHI::initialize()
@@ -56,10 +69,20 @@ void VulkanRHI::initialize()
     {
         m_frame_resources[i].s_cmd_pool = std::make_unique<VulkanCommandPool>(m_device->get_logical_handle(), 0);
         m_frame_resources[i].s_cmd_list = std::make_unique<VulkanCommandList>(m_frame_resources[i].s_cmd_pool->allocate());
+        m_frame_resources[i].s_img_aquire_smph = std::make_unique<VulkanSemaphore>(m_device->get_logical_handle());
+        m_frame_resources[i].s_test_color += 0.25f;
     };
 
-    m_swapchain->create_swapchain(m_device->get_logical_handle(), m_instance->get_surface());
 
+    m_CG_smph = std::make_unique<VulkanSemaphore>(m_device->get_logical_handle(), VK_SEMAPHORE_TYPE_TIMELINE, MAX_FRAMES_IN_FLIGHT);
+
+    m_swapchain->create_swapchain(*m_device, m_instance->get_surface());
+
+    m_render_finished_smphs.resize(m_swapchain->get_images().size());
+    for(auto& smph : m_render_finished_smphs)
+    {
+        smph = std::make_unique<VulkanSemaphore>(m_device->get_logical_handle());
+    };
 
     {
         std::unique_ptr<VulkanTexture> test_texture;
@@ -109,21 +132,36 @@ void VulkanRHI::shutdown()
 
 void VulkanRHI::begin_frame()
 {
-    if(m_window.update_resolution())
-    {
-        SwapchainDescriptor desc;
-        desc.width = m_window.get_framebuffer_width();
-        desc.height = m_window.get_framebuffer_height();
-        desc.format = Format::UNDEFINED;
-        desc.mode   = ColorMode::SRGB;
-        m_swapchain->create_swapchain(m_device->get_logical_handle(), m_instance->get_surface());
-    }
+    if (m_window.update_resolution())
+        m_swapchain_dirty = true;
+
+    if (m_swapchain_dirty && !recreate_swapchain())
+        return; // minimized, try again next frame
+
+
 
     const uint32_t frame_index    = m_frame_index++ % MAX_FRAMES_IN_FLIGHT;
     const uint64_t signal_value   = next_signal_value++;
     const uint64_t wait_value     = signal_value - MAX_FRAMES_IN_FLIGHT;
 
+    m_CG_smph->wait(wait_value);
+
+
+
     uint32_t image_index = 0;
+
+    VkResult acquire = vkAcquireNextImageKHR(m_device->get_logical_handle(), m_swapchain->get_handle(), UINT64_MAX, m_frame_resources[frame_index].s_img_aquire_smph->get_handle(), VK_NULL_HANDLE, &image_index);
+
+    if (acquire == VK_ERROR_OUT_OF_DATE_KHR)
+    {
+        m_swapchain_dirty = true; // no image acquired, skip this frame
+        return;
+    }
+    if (acquire == VK_SUBOPTIMAL_KHR)
+        m_swapchain_dirty = true; // image wsa acquired, finish the frame
+    else if (acquire != VK_SUCCESS)
+        throw std::runtime_error("acquire failed");
+
     //swapchain->aquire()
 
     VkImage swap_image = m_swapchain->get_images()[image_index];
@@ -134,14 +172,77 @@ void VulkanRHI::begin_frame()
     //barrier.image(); // depth !!
 
     m_frame_resources[frame_index].s_cmd_pool->reset(); // add individual buffer reset too 
+
+    ///---BEGIN---///
     m_frame_resources[frame_index].s_cmd_list->begin();
 
     barriers.flush(m_frame_resources[frame_index].s_cmd_list->get_buffer());
 
 
+
+    glm::vec3 color = _rand_::rand_normalized_color();
+
+    VkRenderingAttachmentInfo colorAttInfo
+    {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .imageView = m_swapchain->get_image_views()[image_index],
+        .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+        .clearValue{.color{{color.r, color.g, color.b, 1.0f}}}
+    };
+
+    VkImageView depthImageView = nullptr;
+	VkRenderingAttachmentInfo depthAttInfo
+	{
+		.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+		.imageView = depthImageView,
+		.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+		.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, 
+		.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+		.clearValue{.depthStencil{1.0f, 0}}
+	};
+
+    VkRenderingInfo renderInfo
+    {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+        .renderArea
+        {
+            .offset{.x = 0, .y =0},
+            .extent{.width = m_swapchain->get_width(), 
+                    .height = m_swapchain->get_height()}
+        },
+        .layerCount = 1,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &colorAttInfo,
+        .pDepthAttachment = nullptr
+    };
+
     //begin render;
 
+    vkCmdBeginRendering(m_frame_resources[frame_index].s_cmd_list->get_buffer(), &renderInfo);
 
+    // {
+    //     VkViewport viewport{};
+    //     viewport.x = 0.0f;
+    //     viewport.y = 0.0f;
+    //     viewport.width = static_cast<float>(m_swapchain->get_width());
+    //     viewport.height = static_cast<float>(m_swapchain->get_height());
+    //     viewport.minDepth = 0.0f;
+    //     viewport.maxDepth = 1.0f;
+
+    //     VkRect2D scissor{};
+    //     scissor.offset = { 0, 0 };
+    //     scissor.extent = {
+    //         m_swapchain->get_width(),
+    //         m_swapchain->get_height()
+    //     };
+
+    //     vkCmdSetViewport(m_frame_resources[frame_index].s_cmd_list->get_buffer(), 0, 1, &viewport);
+    //     vkCmdSetScissor(m_frame_resources[frame_index].s_cmd_list->get_buffer(), 0, 1, &scissor);
+    // }
+
+    m_frame_resources[frame_index].s_cmd_list->end_rendering();
 
     //end render
 
@@ -154,8 +255,69 @@ void VulkanRHI::begin_frame()
     
     m_frame_resources[frame_index].s_cmd_list->end();
 
-    //std::cout<<"FRAME INDEX: " << frame_index<<"\n";
 
+    const VkSemaphore render_finished = m_render_finished_smphs[image_index]->get_handle();
+
+    VkSemaphoreSubmitInfo imageAcquireWaitInfo{
+		.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
+		.semaphore = m_frame_resources[frame_index].s_img_aquire_smph->get_handle(),
+		.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT 
+	};
+	
+    
+	std::vector<VkSemaphoreSubmitInfo> semaphoreSignals{
+		{ // render work completion signal
+			.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
+			.semaphore = render_finished,
+			.stageMask = VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT
+		},
+		{ // entire frame is completed (timeline)
+			.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
+			.semaphore = m_CG_smph->get_handle(),
+			.value = signal_value,
+			.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT
+		}
+	};
+
+    VkCommandBufferSubmitInfo cmdSubmitInfo{
+		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
+		.commandBuffer = m_frame_resources[frame_index].s_cmd_list->get_buffer(),
+	};
+
+
+	VkSubmitInfo2 submitInfo{
+		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
+		.waitSemaphoreInfoCount = 1,
+		.pWaitSemaphoreInfos = &imageAcquireWaitInfo, 
+		.commandBufferInfoCount = 1,
+		.pCommandBufferInfos = &cmdSubmitInfo,
+		.signalSemaphoreInfoCount = static_cast<uint32_t>(semaphoreSignals.size()),
+		.pSignalSemaphoreInfos = semaphoreSignals.data()
+	};
+
+
+    m_device->get_graphics_queue().submit(submitInfo);
+
+    
+    const VkSwapchainKHR swapchain = m_swapchain->get_handle();
+
+	// present the image
+	VkPresentInfoKHR presentInfo{
+		.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+		.waitSemaphoreCount = 1,
+		.pWaitSemaphores = &render_finished, 
+		.swapchainCount = 1,
+		.pSwapchains = &swapchain,
+		.pImageIndices = &image_index,
+		.pResults = nullptr
+	};
+
+	const VkResult present = vkQueuePresentKHR(m_device->get_graphics_queue().get_handle(), &presentInfo);
+
+    if (present == VK_ERROR_OUT_OF_DATE_KHR || present == VK_SUBOPTIMAL_KHR)
+        m_swapchain_dirty = true;
+    else if (present != VK_SUCCESS)
+        throw std::runtime_error("present failed");
 }
 
 void VulkanRHI::begin_rendering(RHIRenderingInfo info)
@@ -176,6 +338,23 @@ void VulkanRHI::end_frame()
 void VulkanRHI::present()
 {
 
+}
+
+
+bool VulkanRHI::recreate_swapchain()
+{
+    if (m_window.get_framebuffer_width() == 0 || m_window.get_framebuffer_height() == 0)
+        return false; // stays dirty
+
+    vkDeviceWaitIdle(m_device->get_logical_handle());
+
+
+    m_swapchain->resize(m_window.get_framebuffer_width(), m_window.get_framebuffer_height());
+    m_swapchain->create_swapchain(*m_device, m_instance->get_surface());
+    
+
+    m_swapchain_dirty = false;
+    return true;
 }
 
 VulkanDevice* VulkanRHI::get_device() const

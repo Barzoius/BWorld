@@ -6,6 +6,7 @@
 #include <vulkan/vulkan.h>
 
 class VulkanRHI;
+class VulkanDevice;
 
 
 class VulkanSwapchain : public RHISwapchain
@@ -20,7 +21,7 @@ public:
     void present()                  override;
     void resize(uint32_t, uint32_t) override;
 
-	void create_swapchain(const VkDevice&, const VkSurfaceKHR& );
+	void create_swapchain(const VulkanDevice&, const VkSurfaceKHR& );
     void create_image_views();
     
     VkSwapchainKHR get_handle() const;
@@ -33,6 +34,7 @@ public:
 
     VkSemaphore get_img_acquire_smph() const;
     VkSemaphore get_render_finshed_smph() const;
+
 private:
     void choose_present_mode();
     void choose_extent() ;

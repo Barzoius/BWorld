@@ -10,6 +10,10 @@ target_include_directories(RHI PUBLIC
     Public
 )
 
+target_link_libraries(RHI PUBLIC
+    glm::glm
+)
+
 add_subdirectory(VulkanRHI)
 add_subdirectory(OpenglRHI)
 
@@ -29,5 +33,6 @@ target_link_libraries(RHIInit PRIVATE
     RHI
     VulkanRHI
     OpenglRHI
+    glm::glm
 )
 

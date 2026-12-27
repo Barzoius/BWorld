@@ -6,6 +6,7 @@
 #include "VulkanRHI.hpp"
 #include "VulkanDevice.hpp"
 #include "VulkanSemaphore.hpp"
+#include "VulkanUtils.hpp"
 
 
 
@@ -15,9 +16,9 @@ VulkanSwapchain::VulkanSwapchain(
     VulkanRHI& rhi)
 : RHISwapchain(d1), m_details{d2} , m_rhi(rhi)
 {
-    choose_present_mode();
-    choose_extent();
-    choose_format();
+    // choose_present_mode();
+    // choose_extent();
+    // choose_format();
 }
 
 VulkanSwapchain::~VulkanSwapchain()
@@ -46,8 +47,15 @@ VulkanSwapchain::~VulkanSwapchain()
 
 }
 
-void VulkanSwapchain::create_swapchain(const VkDevice& device, const VkSurfaceKHR& surface)
+void VulkanSwapchain::create_swapchain(const VulkanDevice& device, const VkSurfaceKHR& surface)
 {
+
+    m_details = query_swapchain_details(device.get_physical_handle(), surface);
+
+    choose_present_mode();
+    choose_extent();
+    choose_format();
+
     uint32_t img_count = m_details.capabilities.minImageCount + 1;
 
     if (m_details.capabilities.maxImageCount > 0 && 
@@ -76,13 +84,15 @@ void VulkanSwapchain::create_swapchain(const VkDevice& device, const VkSurfaceKH
     createInfo.presentMode    = m_present_mode;
     createInfo.clipped        = VK_TRUE;
 
-    createInfo.oldSwapchain = VK_NULL_HANDLE;
+    const VkSwapchainKHR old_swapchain = m_handle; 
+    createInfo.oldSwapchain = old_swapchain;
+
 
     VK_ASSERT_MSG
     (
         vkCreateSwapchainKHR
         (
-            device, 
+            device.get_logical_handle(), 
             &createInfo, 
             nullptr, 
             &m_handle
@@ -90,10 +100,26 @@ void VulkanSwapchain::create_swapchain(const VkDevice& device, const VkSurfaceKH
         "failed to create swap chain!"
     );   
 
+    if (old_swapchain != VK_NULL_HANDLE)
+    {
+        for (auto view : m_image_views) 
+        {
+            vkDestroyImageView
+            (
+                m_rhi.get_device()->get_logical_handle(), 
+                view, 
+                nullptr
+            );
+        }
+        m_image_views.clear();
 
-    vkGetSwapchainImagesKHR(device, m_handle, &img_count, nullptr);
+        vkDestroySwapchainKHR(device.get_logical_handle(), old_swapchain, nullptr);
+    }
+
+
+    vkGetSwapchainImagesKHR(device.get_logical_handle(), m_handle, &img_count, nullptr);
     m_images.resize(img_count);
-    vkGetSwapchainImagesKHR(device, m_handle, &img_count, m_images.data());
+    vkGetSwapchainImagesKHR(device.get_logical_handle(), m_handle, &img_count, m_images.data());
 
     create_image_views();
 }
@@ -129,9 +155,12 @@ void VulkanSwapchain::present()
 
 }   
 
-void VulkanSwapchain::resize(uint32_t, uint32_t)
+void VulkanSwapchain::resize(uint32_t w, uint32_t h)
 {
-
+    m_description.width = w;
+    m_description.height = h;
+    m_extent2D.width = w;
+    m_extent2D.height = h;
 }
 
 
@@ -318,6 +347,8 @@ void VulkanSwapchain::choose_format()
 
 void VulkanSwapchain::choose_extent() 
 {
+
+
     if(m_details.capabilities.currentExtent.width 
         != (std::numeric_limits<uint32_t>::max)()) 
     {
@@ -365,12 +396,12 @@ VkSwapchainKHR VulkanSwapchain::get_handle() const
 
 uint32_t VulkanSwapchain::get_height() const
 {
-    return m_description.height;
+    return m_extent2D.height;
 }
 
 uint32_t VulkanSwapchain::get_width() const
 {
-    return m_description.width;
+    return m_extent2D.width;
 }
 
 std::vector<VkImage> VulkanSwapchain::get_images() const

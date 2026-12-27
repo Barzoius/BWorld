@@ -22,6 +22,8 @@ const char* vk_result_to_string(VkResult result)
         case VK_ERROR_OUT_OF_POOL_MEMORY   : return "VK_ERROR_OUT_OF_POOL_MEMORY";
         case VK_ERROR_FRAGMENTED_POOL      : return "VK_ERROR_FRAGMENTED_POOL";
 
+        case VK_ERROR_NATIVE_WINDOW_IN_USE_KHR : return "VK_ERROR_NATIVE_WINDOW_IN_USE_KHR";
+
         default                            : return "UNKNOWN_VK_RESULT";
     }
 }
