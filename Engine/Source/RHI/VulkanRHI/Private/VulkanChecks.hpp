@@ -60,3 +60,10 @@ const char* vk_result_to_string(VkResult result);
             vk_result_to_string(result)); \
     } \
 } while (false)
+
+
+template <class... Args>
+void sc_log(std::format_string<Args...> fmt, Args&&... args)
+{
+    std::cout << "[swapchain] " << std::format(fmt, std::forward<Args>(args)...) << '\n';
+}

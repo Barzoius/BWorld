@@ -7,14 +7,21 @@
 #include "VulkanConstants.hpp"
 
 
+#include <queue>
+
+
+
 class VulkanInstance;
 class VulkanDevice;
 class VulkanSwapchain;
 class VulkanSemaphore;
+class VulkanFence;
 class VulkanAllocator;
 
 class VulkanCommandList;
 class VulkanCommandPool;
+
+struct retired_swapchain;
 
 #include <memory>
 
@@ -36,15 +43,20 @@ public:
     void begin_rendering(RHIRenderingInfo) override;
     void end_rendering() override;
     void end_frame()   override;
-    void present()     override;
+    void present()     override; // might remove this
+
+    uint32_t frame_index() { return m_frame_index;};
 
     VulkanDevice* get_device() const;
     VulkanInstance* get_instance() const { return m_instance.get();}
 
     VulkanSemaphore& get_image_acquire_semaphore() const;
+    VulkanFence&      get_present_finished_fence() const;
 
 private:
     bool recreate_swapchain();
+    void create_render_finished_smphs();
+    void destroy_retired(bool);
 
 private:
     std::vector<const char*> m_extensions;
@@ -61,6 +73,7 @@ private:
         std::unique_ptr<VulkanCommandPool> s_cmd_pool;
         std::unique_ptr<VulkanCommandList> s_cmd_list;
         std::unique_ptr<VulkanSemaphore>   s_img_aquire_smph; 
+        std::unique_ptr<VulkanFence>       s_present_fence;
 
         float                              s_test_color = 0.0f;
         //maybe a fence too
@@ -74,6 +87,10 @@ private:
 
     std::unique_ptr<VulkanSemaphore> m_CG_smph; // cpu-gpu
     //std::vector<VkSemaphore> m_render_finished_smphs;//should move to swapcha
+
+    std::vector<retired_swapchain>  m_retired;
+    uint32_t m_generation = 0;              
+    uint32_t m_logged_generation = UINT32_MAX;
 
 private:
     [[nodiscard]] bool load_vk_ext_fns();

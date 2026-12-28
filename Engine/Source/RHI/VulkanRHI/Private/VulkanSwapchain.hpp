@@ -5,8 +5,27 @@
 
 #include <vulkan/vulkan.h>
 
+#include <memory>
+
 class VulkanRHI;
 class VulkanDevice;
+class VulkanSemaphore;
+
+
+struct retired_swapchain
+{
+    VkSwapchainKHR s_handle = VK_NULL_HANDLE;
+    std::vector<VkImageView> s_views;
+    std::vector<std::unique_ptr<VulkanSemaphore>> s_render_finished;
+    uint64_t s_retire_frame = 0;
+
+    uint32_t s_generation = 0;             
+    uint32_t s_logged_generation = UINT32_MAX;
+};
+
+
+
+/// !!! the sync between the capabilities extent and the descriptor sizes is doen manualy !!!
 
 
 class VulkanSwapchain : public RHISwapchain
@@ -22,6 +41,7 @@ public:
     void resize(uint32_t, uint32_t) override;
 
 	void create_swapchain(const VulkanDevice&, const VkSurfaceKHR& );
+    retired_swapchain recreate(const VulkanDevice&,  const VkSurfaceKHR&);
     void create_image_views();
     
     VkSwapchainKHR get_handle() const;
@@ -56,6 +76,8 @@ private:
 	std::vector<VkImage>     m_images;
     std::vector<VkImageView> m_image_views; 
 
-    std::vector<VkSemaphore> m_img_acquired_smphs;
-    std::vector<VkSemaphore> m_render_finished_smphs;
+    std::vector<std::unique_ptr<VulkanSemaphore>> m_img_acquired_smphs;
+    std::vector<std::unique_ptr<VulkanSemaphore>> m_render_finished_smphs;
+
+    bool m_swapchain_dirty = false;
 };

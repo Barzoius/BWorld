@@ -16,6 +16,8 @@
 
 
 #include "VulkanSyncronization/VulkanBarrier.hpp"
+#include "VulkanSyncronization/VulkanFence.hpp"
+
 
 #include "../../Math/Random.hpp"    
 
@@ -31,7 +33,14 @@ DynamicRHI(info.window), m_extensions(info.extensions)
 VulkanRHI::~VulkanRHI() 
 {
     if (m_device)
+    {
+        for (auto& frame : m_frame_resources)
+            frame.s_present_fence->wait();
+
         vkDeviceWaitIdle(m_device->get_logical_handle());
+
+        destroy_retired(true);  
+    }
 
     m_frame_resources.clear();
     m_render_finished_smphs.clear();
@@ -71,6 +80,8 @@ void VulkanRHI::initialize()
         m_frame_resources[i].s_cmd_list = std::make_unique<VulkanCommandList>(m_frame_resources[i].s_cmd_pool->allocate());
         m_frame_resources[i].s_img_aquire_smph = std::make_unique<VulkanSemaphore>(m_device->get_logical_handle());
         m_frame_resources[i].s_test_color += 0.25f;
+
+        m_frame_resources[i].s_present_fence = std::make_unique<VulkanFence>(m_device->get_logical_handle(), true);
     };
 
 
@@ -78,11 +89,7 @@ void VulkanRHI::initialize()
 
     m_swapchain->create_swapchain(*m_device, m_instance->get_surface());
 
-    m_render_finished_smphs.resize(m_swapchain->get_images().size());
-    for(auto& smph : m_render_finished_smphs)
-    {
-        smph = std::make_unique<VulkanSemaphore>(m_device->get_logical_handle());
-    };
+    create_render_finished_smphs();
 
     {
         std::unique_ptr<VulkanTexture> test_texture;
@@ -140,12 +147,13 @@ void VulkanRHI::begin_frame()
 
 
 
-    const uint32_t frame_index    = m_frame_index++ % MAX_FRAMES_IN_FLIGHT;
-    const uint64_t signal_value   = next_signal_value++;
+    const uint32_t frame_index    = m_frame_index % MAX_FRAMES_IN_FLIGHT;
+    const uint64_t signal_value   = next_signal_value;
     const uint64_t wait_value     = signal_value - MAX_FRAMES_IN_FLIGHT;
 
     m_CG_smph->wait(wait_value);
-
+    m_frame_resources[frame_index].s_present_fence->wait();
+    destroy_retired(false);
 
 
     uint32_t image_index = 0;
@@ -163,6 +171,16 @@ void VulkanRHI::begin_frame()
         throw std::runtime_error("acquire failed");
 
     //swapchain->aquire()
+    
+
+    if (m_logged_generation != m_generation)
+    {
+        sc_log("frame {}: first use of #{}", m_frame_index, m_generation);
+        m_logged_generation = m_generation;
+    }
+
+    ++m_frame_index;
+    ++next_signal_value;
 
     VkImage swap_image = m_swapchain->get_images()[image_index];
 
@@ -221,26 +239,6 @@ void VulkanRHI::begin_frame()
     //begin render;
 
     vkCmdBeginRendering(m_frame_resources[frame_index].s_cmd_list->get_buffer(), &renderInfo);
-
-    // {
-    //     VkViewport viewport{};
-    //     viewport.x = 0.0f;
-    //     viewport.y = 0.0f;
-    //     viewport.width = static_cast<float>(m_swapchain->get_width());
-    //     viewport.height = static_cast<float>(m_swapchain->get_height());
-    //     viewport.minDepth = 0.0f;
-    //     viewport.maxDepth = 1.0f;
-
-    //     VkRect2D scissor{};
-    //     scissor.offset = { 0, 0 };
-    //     scissor.extent = {
-    //         m_swapchain->get_width(),
-    //         m_swapchain->get_height()
-    //     };
-
-    //     vkCmdSetViewport(m_frame_resources[frame_index].s_cmd_list->get_buffer(), 0, 1, &viewport);
-    //     vkCmdSetScissor(m_frame_resources[frame_index].s_cmd_list->get_buffer(), 0, 1, &scissor);
-    // }
 
     m_frame_resources[frame_index].s_cmd_list->end_rendering();
 
@@ -301,15 +299,27 @@ void VulkanRHI::begin_frame()
     
     const VkSwapchainKHR swapchain = m_swapchain->get_handle();
 
+    m_frame_resources[frame_index].s_present_fence->reset();
+    const VkFence fence = m_frame_resources[frame_index].s_present_fence->get_hande();
+
+    VkSwapchainPresentFenceInfoKHR fence_info
+    {
+        .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_FENCE_INFO_KHR,
+        .swapchainCount = 1,
+        .pFences = &fence
+    };
+
 	// present the image
 	VkPresentInfoKHR presentInfo{
 		.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+        .pNext = &fence_info,
 		.waitSemaphoreCount = 1,
 		.pWaitSemaphores = &render_finished, 
 		.swapchainCount = 1,
 		.pSwapchains = &swapchain,
 		.pImageIndices = &image_index,
 		.pResults = nullptr
+
 	};
 
 	const VkResult present = vkQueuePresentKHR(m_device->get_graphics_queue().get_handle(), &presentInfo);
@@ -343,18 +353,55 @@ void VulkanRHI::present()
 
 bool VulkanRHI::recreate_swapchain()
 {
-    if (m_window.get_framebuffer_width() == 0 || m_window.get_framebuffer_height() == 0)
+    const auto width  = m_window.get_framebuffer_width();
+    const auto height = m_window.get_framebuffer_height();
+
+    if (width == 0 || height == 0)
         return false; // stays dirty
 
-    vkDeviceWaitIdle(m_device->get_logical_handle());
+    m_swapchain->resize(width, height);
 
+    retired_swapchain old = m_swapchain->recreate(*m_device, m_instance->get_surface());
+    old.s_render_finished = std::move(m_render_finished_smphs);
+    old.s_retire_frame = m_frame_index;
+    old.s_generation = m_generation++;
+    sc_log("frame {}: retired #{}, created #{}", m_frame_index, old.s_generation, m_generation);
+    m_retired.push_back(std::move(old));
 
-    m_swapchain->resize(m_window.get_framebuffer_width(), m_window.get_framebuffer_height());
-    m_swapchain->create_swapchain(*m_device, m_instance->get_surface());
-    
-
+    create_render_finished_smphs();
     m_swapchain_dirty = false;
     return true;
+}
+
+void VulkanRHI::create_render_finished_smphs()
+{
+    m_render_finished_smphs.clear();
+    m_render_finished_smphs.resize(m_swapchain->get_images().size());
+    for(auto& smph : m_render_finished_smphs)
+    {
+        smph = std::make_unique<VulkanSemaphore>(m_device->get_logical_handle());
+    };
+}
+
+void VulkanRHI::destroy_retired(bool force)
+{
+    const VkDevice device = m_device->get_logical_handle();
+
+    while (!m_retired.empty() &&
+           (force || m_frame_index >= m_retired.front().s_retire_frame + MAX_FRAMES_IN_FLIGHT))
+    {
+        const auto& old = m_retired.front();
+
+        sc_log("frame {}: destroy #{} (retired at {}, forced: {})",
+               m_frame_index, old.s_generation, old.s_retire_frame, force);
+
+        for (VkImageView view : old.s_views)
+            vkDestroyImageView(device, view, nullptr);
+
+        vkDestroySwapchainKHR(device, old.s_handle, nullptr);
+
+        m_retired.erase(m_retired.begin()); 
+    }
 }
 
 VulkanDevice* VulkanRHI::get_device() const
@@ -364,5 +411,10 @@ VulkanDevice* VulkanRHI::get_device() const
 
 VulkanSemaphore& VulkanRHI::get_image_acquire_semaphore() const
 {
-    //return *m_frame_resources[m_frame_index].s_img_aquire_smph;
+    return *m_frame_resources[m_frame_index].s_img_aquire_smph;
+}
+
+VulkanFence& VulkanRHI::get_present_finished_fence() const
+{
+    return *m_frame_resources[m_frame_index].s_present_fence;
 }

@@ -17,7 +17,7 @@ public:
     VulkanBuffer(const VulkanBuffer &)             = delete;
 	VulkanBuffer(VulkanBuffer &&other)             = default;
 	VulkanBuffer & operator=(const VulkanBuffer &) = delete;
-	VulkanBuffer & operator=(VulkanBuffer &&)      = default;
+	//VulkanBuffer & operator=(VulkanBuffer &&)      = default;
 
     VulkanBuffer(VulkanDevice&, BufferDesc&);
 

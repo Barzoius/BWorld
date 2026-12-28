@@ -6,6 +6,10 @@
 #include <vulkan/vulkan.h>
 
 
+
+
+
+
 struct SwapchainDetails
 {
     VkSurfaceCapabilitiesKHR        capabilities;

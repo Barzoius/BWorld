@@ -10,15 +10,13 @@
 
 
 
+
 VulkanSwapchain::VulkanSwapchain(
     const SwapchainDescriptor & d1, 
     const SwapchainDetails    & d2,
     VulkanRHI& rhi)
 : RHISwapchain(d1), m_details{d2} , m_rhi(rhi)
 {
-    // choose_present_mode();
-    // choose_extent();
-    // choose_format();
 }
 
 VulkanSwapchain::~VulkanSwapchain()
@@ -46,6 +44,51 @@ VulkanSwapchain::~VulkanSwapchain()
     }
 
 }
+
+
+
+/// []===================[ ACTION METHODS ]===================[] ///
+
+void VulkanSwapchain::acquire()      
+{
+
+    VkResult result = vkAcquireNextImageKHR(
+        m_rhi.get_device()->get_logical_handle(), 
+        m_handle, 
+        UINT64_MAX, 
+        m_rhi.get_image_acquire_semaphore().get_handle(), 
+        VK_NULL_HANDLE, 
+        &m_current_index
+    );
+
+    if(result == VK_ERROR_OUT_OF_DATE_KHR)
+    {
+        m_swapchain_dirty = true;
+        return;
+    }
+    else if(result == VK_SUBOPTIMAL_KHR)
+    {
+        m_swapchain_dirty = true;
+    }
+    else if(result != VK_SUCCESS)
+        VK_NO_RESULT_MSG("Unable to acquire swap chain image");
+}   
+
+void VulkanSwapchain::present()   
+{
+    // VkPresentInfoKHR info{ VK_STRUCTURE_TYPE_PRESENT_INFO_KHR };
+    // info.waitSemaphoreCount = 1;
+    // info.pWaitSemaphores    = &m_render_finished_smphs[m_image_index];
+    // info.swapchainCount     = 1;
+    // info.pSwapchains        = &m_handle;
+    // info.pImageIndices      = &m_image_index;
+
+    // VkResult r = vkQueuePresentKHR(m_rhi.present_queue(), &info);
+}   
+
+
+
+/// []=================[ CREATION METHODS ]=================[] ///
 
 void VulkanSwapchain::create_swapchain(const VulkanDevice& device, const VkSurfaceKHR& surface)
 {
@@ -83,10 +126,12 @@ void VulkanSwapchain::create_swapchain(const VulkanDevice& device, const VkSurfa
     createInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     createInfo.presentMode    = m_present_mode;
     createInfo.clipped        = VK_TRUE;
+    createInfo.oldSwapchain   = m_handle; // null the first time
 
-    const VkSwapchainKHR old_swapchain = m_handle; 
-    createInfo.oldSwapchain = old_swapchain;
+    // const VkSwapchainKHR old_swapchain = m_handle; 
+    // createInfo.oldSwapchain = old_swapchain;
 
+    VkSwapchainKHR new_handle = VK_NULL_HANDLE;
 
     VK_ASSERT_MSG
     (
@@ -95,26 +140,28 @@ void VulkanSwapchain::create_swapchain(const VulkanDevice& device, const VkSurfa
             device.get_logical_handle(), 
             &createInfo, 
             nullptr, 
-            &m_handle
+            &new_handle
         ),
         "failed to create swap chain!"
     );   
 
-    if (old_swapchain != VK_NULL_HANDLE)
-    {
-        for (auto view : m_image_views) 
-        {
-            vkDestroyImageView
-            (
-                m_rhi.get_device()->get_logical_handle(), 
-                view, 
-                nullptr
-            );
-        }
-        m_image_views.clear();
+    m_handle = new_handle;
 
-        vkDestroySwapchainKHR(device.get_logical_handle(), old_swapchain, nullptr);
-    }
+    // if (old_swapchain != VK_NULL_HANDLE)
+    // {
+    //     for (auto view : m_image_views) 
+    //     {
+    //         vkDestroyImageView
+    //         (
+    //             m_rhi.get_device()->get_logical_handle(), 
+    //             view, 
+    //             nullptr
+    //         );
+    //     }
+    //     m_image_views.clear();
+
+    //     vkDestroySwapchainKHR(device.get_logical_handle(), old_swapchain, nullptr);
+    // }
 
 
     vkGetSwapchainImagesKHR(device.get_logical_handle(), m_handle, &img_count, nullptr);
@@ -122,38 +169,20 @@ void VulkanSwapchain::create_swapchain(const VulkanDevice& device, const VkSurfa
     vkGetSwapchainImagesKHR(device.get_logical_handle(), m_handle, &img_count, m_images.data());
 
     create_image_views();
+
+
 }
 
-void VulkanSwapchain::acquire()      
+
+retired_swapchain VulkanSwapchain::recreate(const VulkanDevice& device, const VkSurfaceKHR& surface)
 {
+    retired_swapchain old;
+    old.s_handle = m_handle;
+    old.s_views = std::exchange(m_image_views, {});
 
-    VkResult result = vkAcquireNextImageKHR(
-        m_rhi.get_device()->get_logical_handle(), 
-        m_handle, UINT64_MAX, 
-        m_rhi.get_image_acquire_semaphore().get_handle(), 
-        VK_NULL_HANDLE, 
-        &m_current_index
-    );
-
-    if(result == VK_ERROR_OUT_OF_DATE_KHR)
-    {
-        // resize now
-        //m_swapchainRecreation = true;
-        return;
-    }
-    else if(result == VK_SUBOPTIMAL_KHR)
-    {
-        // resize but later
-        //m_swapchainRecreation = true;
-    }
-    else if(result != VK_SUCCESS)
-        VK_NO_RESULT_MSG("Unable to acquire swap chain image");
-}   
-
-void VulkanSwapchain::present()   
-{
-
-}   
+    create_swapchain(device, surface);
+    return old;
+}
 
 void VulkanSwapchain::resize(uint32_t w, uint32_t h)
 {
@@ -162,7 +191,6 @@ void VulkanSwapchain::resize(uint32_t w, uint32_t h)
     m_extent2D.width = w;
     m_extent2D.height = h;
 }
-
 
 void VulkanSwapchain::create_image_views()
 {

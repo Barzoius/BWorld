@@ -22,6 +22,8 @@ add_library(VulkanRHI STATIC
 
     Private/VulkanSemaphore.cpp
     Private/VulkanSyncronization/VulkanBarrier.cpp
+    Private/VulkanSyncronization/VulkanFence.cpp
+
 
 
     Private/VulkanResources/VulkanAllocation.cpp

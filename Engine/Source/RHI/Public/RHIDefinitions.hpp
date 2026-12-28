@@ -167,7 +167,7 @@ struct TextureDesc
 
 	MemoryDesc memory_desc{};
 
-  	bool operator==(const TextureDesc&) const = default;
+  	//bool operator==(const TextureDesc&) const = default;
 };
 
 struct SwapchainDescriptor
@@ -192,7 +192,7 @@ struct BufferDesc
 
   MemoryDesc memory_desc{};
 
-  bool operator==(const BufferDesc&) const = default;
+//   bool operator==(const BufferDesc&) const = default;
 };
 
 
