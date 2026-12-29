@@ -2,6 +2,8 @@ find_package(Vulkan REQUIRED)
 
 message(STATUS "Found Vulkan: ${Vulkan_LIBRARY}")
 
+include("${CMAKE_CURRENT_SOURCE_DIR}/VulkanShaders.cmake")
+
 add_library(VulkanRHI STATIC
     Private/VMA/vma.cpp
     
@@ -16,6 +18,7 @@ add_library(VulkanRHI STATIC
     Private/VulkanDeviceFeatures.cpp
     Private/VulkanSwapchain.cpp
     Private/VulkanQueue.hpp
+    Private/VulkanShader.cpp
 
     Private/VulkanCommand/VulkanCommandList.cpp
     Private/VulkanCommand/VulkanCommandPool.cpp

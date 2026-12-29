@@ -70,3 +70,8 @@ void VulkanCommandList::draw_indexed()
 {
     
 }
+
+void VulkanCommandList::set_states()
+{
+    
+}

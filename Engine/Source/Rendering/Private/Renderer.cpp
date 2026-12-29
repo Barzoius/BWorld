@@ -7,9 +7,6 @@
 
 void Renderer::initialize(RHIInterfaceType api, Window& wnd)
 {
-
-
-  
     m_RHI = initialize_RHI(api, wnd);
 
     m_RHI -> initialize();
@@ -33,6 +30,7 @@ void Renderer::render()
 {
     m_RHI->begin_frame();
     //m_RHI->begin_rendering(render_info);
+    //m_RHI->end_rendering();
     m_RHI->end_frame();
 }
 

@@ -140,37 +140,25 @@ void VulkanRHI::shutdown()
 void VulkanRHI::begin_frame()
 {
     if (m_window.update_resolution())
-        m_swapchain_dirty = true;
+        m_swapchain->mark_dirty();
 
-    if (m_swapchain_dirty && !recreate_swapchain())
+    if (m_swapchain->is_dirty() && !recreate_swapchain())
         return; // minimized, try again next frame
 
+    m_frame_slot = static_cast<uint32_t>(m_frame_index % MAX_FRAMES_IN_FLIGHT);
 
-
-    const uint32_t frame_index    = m_frame_index % MAX_FRAMES_IN_FLIGHT;
     const uint64_t signal_value   = next_signal_value;
     const uint64_t wait_value     = signal_value - MAX_FRAMES_IN_FLIGHT;
 
     m_CG_smph->wait(wait_value);
-    m_frame_resources[frame_index].s_present_fence->wait();
+    m_frame_resources[m_frame_slot].s_present_fence->wait();
     destroy_retired(false);
 
 
-    uint32_t image_index = 0;
+    m_swapchain->acquire();
+    if (!m_swapchain->has_image()) return;
 
-    VkResult acquire = vkAcquireNextImageKHR(m_device->get_logical_handle(), m_swapchain->get_handle(), UINT64_MAX, m_frame_resources[frame_index].s_img_aquire_smph->get_handle(), VK_NULL_HANDLE, &image_index);
-
-    if (acquire == VK_ERROR_OUT_OF_DATE_KHR)
-    {
-        m_swapchain_dirty = true; // no image acquired, skip this frame
-        return;
-    }
-    if (acquire == VK_SUBOPTIMAL_KHR)
-        m_swapchain_dirty = true; // image wsa acquired, finish the frame
-    else if (acquire != VK_SUCCESS)
-        throw std::runtime_error("acquire failed");
-
-    //swapchain->aquire()
+    uint32_t image_index = m_swapchain->get_current_index();
     
 
     if (m_logged_generation != m_generation)
@@ -189,16 +177,20 @@ void VulkanRHI::begin_frame()
     barriers.image(swap_image, usage::acquired, usage::color_attachment);
     //barrier.image(); // depth !!
 
-    m_frame_resources[frame_index].s_cmd_pool->reset(); // add individual buffer reset too 
+
+
+    m_frame_resources[m_frame_slot].s_cmd_pool->reset(); // add individual buffer reset too 
 
     ///---BEGIN---///
-    m_frame_resources[frame_index].s_cmd_list->begin();
-
-    barriers.flush(m_frame_resources[frame_index].s_cmd_list->get_buffer());
+    m_frame_resources[m_frame_slot].s_cmd_list->begin();
 
 
 
-    glm::vec3 color = _rand_::rand_normalized_color();
+    barriers.flush(m_frame_resources[m_frame_slot].s_cmd_list->get_buffer());
+
+
+
+    // glm::vec3 color = _rand_::rand_normalized_color();
 
     VkRenderingAttachmentInfo colorAttInfo
     {
@@ -207,19 +199,8 @@ void VulkanRHI::begin_frame()
         .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
         .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
         .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-        .clearValue{.color{{color.r, color.g, color.b, 1.0f}}}
+        .clearValue{.color{{0.91f, 0.64f, 0.09f, 1.0f}}}
     };
-
-    VkImageView depthImageView = nullptr;
-	VkRenderingAttachmentInfo depthAttInfo
-	{
-		.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-		.imageView = depthImageView,
-		.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-		.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, 
-		.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
-		.clearValue{.depthStencil{1.0f, 0}}
-	};
 
     VkRenderingInfo renderInfo
     {
@@ -238,9 +219,9 @@ void VulkanRHI::begin_frame()
 
     //begin render;
 
-    vkCmdBeginRendering(m_frame_resources[frame_index].s_cmd_list->get_buffer(), &renderInfo);
+    vkCmdBeginRendering(m_frame_resources[m_frame_slot].s_cmd_list->get_buffer(), &renderInfo);
 
-    m_frame_resources[frame_index].s_cmd_list->end_rendering();
+    m_frame_resources[m_frame_slot].s_cmd_list->end_rendering();
 
     //end render
 
@@ -248,17 +229,17 @@ void VulkanRHI::begin_frame()
     barriers.image(swap_image,
                 usage::color_attachment,  
                 usage::present);       
-    barriers.flush(m_frame_resources[frame_index].s_cmd_list->get_buffer());
+    barriers.flush(m_frame_resources[m_frame_slot].s_cmd_list->get_buffer());
 
     
-    m_frame_resources[frame_index].s_cmd_list->end();
+    m_frame_resources[m_frame_slot].s_cmd_list->end();
 
 
     const VkSemaphore render_finished = m_render_finished_smphs[image_index]->get_handle();
 
     VkSemaphoreSubmitInfo imageAcquireWaitInfo{
 		.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
-		.semaphore = m_frame_resources[frame_index].s_img_aquire_smph->get_handle(),
+		.semaphore = m_frame_resources[m_frame_slot].s_img_aquire_smph->get_handle(),
 		.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT 
 	};
 	
@@ -279,7 +260,7 @@ void VulkanRHI::begin_frame()
 
     VkCommandBufferSubmitInfo cmdSubmitInfo{
 		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
-		.commandBuffer = m_frame_resources[frame_index].s_cmd_list->get_buffer(),
+		.commandBuffer = m_frame_resources[m_frame_slot].s_cmd_list->get_buffer(),
 	};
 
 
@@ -297,37 +278,7 @@ void VulkanRHI::begin_frame()
     m_device->get_graphics_queue().submit(submitInfo);
 
     
-    const VkSwapchainKHR swapchain = m_swapchain->get_handle();
-
-    m_frame_resources[frame_index].s_present_fence->reset();
-    const VkFence fence = m_frame_resources[frame_index].s_present_fence->get_hande();
-
-    VkSwapchainPresentFenceInfoKHR fence_info
-    {
-        .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_FENCE_INFO_KHR,
-        .swapchainCount = 1,
-        .pFences = &fence
-    };
-
-	// present the image
-	VkPresentInfoKHR presentInfo{
-		.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
-        .pNext = &fence_info,
-		.waitSemaphoreCount = 1,
-		.pWaitSemaphores = &render_finished, 
-		.swapchainCount = 1,
-		.pSwapchains = &swapchain,
-		.pImageIndices = &image_index,
-		.pResults = nullptr
-
-	};
-
-	const VkResult present = vkQueuePresentKHR(m_device->get_graphics_queue().get_handle(), &presentInfo);
-
-    if (present == VK_ERROR_OUT_OF_DATE_KHR || present == VK_SUBOPTIMAL_KHR)
-        m_swapchain_dirty = true;
-    else if (present != VK_SUCCESS)
-        throw std::runtime_error("present failed");
+    m_swapchain->present();
 }
 
 void VulkanRHI::begin_rendering(RHIRenderingInfo info)
@@ -369,9 +320,12 @@ bool VulkanRHI::recreate_swapchain()
     m_retired.push_back(std::move(old));
 
     create_render_finished_smphs();
-    m_swapchain_dirty = false;
     return true;
 }
+
+
+
+
 
 void VulkanRHI::create_render_finished_smphs()
 {
@@ -409,12 +363,17 @@ VulkanDevice* VulkanRHI::get_device() const
     return m_device.get();
 }
 
-VulkanSemaphore& VulkanRHI::get_image_acquire_semaphore() const
+VulkanSemaphore& VulkanRHI::get_acquire_semaphore() const
 {
-    return *m_frame_resources[m_frame_index].s_img_aquire_smph;
+    return *m_frame_resources[m_frame_slot].s_img_aquire_smph;
 }
 
-VulkanFence& VulkanRHI::get_present_finished_fence() const
+VulkanSemaphore& VulkanRHI::get_render_semaphore(uint32_t index) const
 {
-    return *m_frame_resources[m_frame_index].s_present_fence;
+    return *m_render_finished_smphs[index];
+}
+
+VulkanFence& VulkanRHI::get_present_fence() const
+{
+    return *m_frame_resources[m_frame_slot].s_present_fence;
 }

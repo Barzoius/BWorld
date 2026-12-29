@@ -20,6 +20,6 @@ public:
     VkSemaphore get_handle() const { return m_handle; }
 
 private:
-    VkDevice    m_device;
+    VkDevice     m_device;
     VkSemaphore  m_handle = VK_NULL_HANDLE;
 };

@@ -19,4 +19,6 @@ public:
     virtual void bind_vertex_buffer()              = 0;
     virtual void draw()                            = 0;
     virtual void draw_indexed()                    = 0;
+
+    virtual void set_states()                      = 0;
 };

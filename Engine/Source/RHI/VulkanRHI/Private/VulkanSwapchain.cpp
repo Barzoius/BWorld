@@ -6,7 +6,9 @@
 #include "VulkanRHI.hpp"
 #include "VulkanDevice.hpp"
 #include "VulkanSemaphore.hpp"
+#include "VulkanSyncronization/VulkanFence.hpp"
 #include "VulkanUtils.hpp"
+#include "VulkanQueue.hpp"
 
 
 
@@ -51,39 +53,70 @@ VulkanSwapchain::~VulkanSwapchain()
 
 void VulkanSwapchain::acquire()      
 {
+    m_aquired = false;
 
-    VkResult result = vkAcquireNextImageKHR(
+    const VkResult result = vkAcquireNextImageKHR
+    (
         m_rhi.get_device()->get_logical_handle(), 
         m_handle, 
         UINT64_MAX, 
-        m_rhi.get_image_acquire_semaphore().get_handle(), 
+        m_rhi.get_acquire_semaphore().get_handle(), 
         VK_NULL_HANDLE, 
         &m_current_index
     );
 
     if(result == VK_ERROR_OUT_OF_DATE_KHR)
     {
-        m_swapchain_dirty = true;
+        m_dirty = true;
         return;
     }
     else if(result == VK_SUBOPTIMAL_KHR)
     {
-        m_swapchain_dirty = true;
+        m_dirty = true;
     }
     else if(result != VK_SUCCESS)
         VK_NO_RESULT_MSG("Unable to acquire swap chain image");
+
+    m_aquired = true;
 }   
 
 void VulkanSwapchain::present()   
 {
-    // VkPresentInfoKHR info{ VK_STRUCTURE_TYPE_PRESENT_INFO_KHR };
-    // info.waitSemaphoreCount = 1;
-    // info.pWaitSemaphores    = &m_render_finished_smphs[m_image_index];
-    // info.swapchainCount     = 1;
-    // info.pSwapchains        = &m_handle;
-    // info.pImageIndices      = &m_image_index;
+    if(!m_aquired) return;
 
-    // VkResult r = vkQueuePresentKHR(m_rhi.present_queue(), &info);
+    VkSemaphore wait = m_rhi.get_render_semaphore(m_current_index).get_handle();
+
+    VulkanFence& present_fence = m_rhi.get_present_fence();
+    present_fence.reset();
+    const VkFence fence = present_fence.get_hande();
+
+    VkSwapchainPresentFenceInfoKHR fence_info
+    {
+        .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_FENCE_INFO_KHR,
+        .swapchainCount = 1,
+        .pFences = &fence
+    };
+
+    VkPresentInfoKHR info
+    {
+        .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+        .pNext = &fence_info,
+        .waitSemaphoreCount = 1,
+        .pWaitSemaphores = &wait,
+        .swapchainCount = 1,
+        .pSwapchains = &m_handle,
+        .pImageIndices = &m_current_index
+    };
+
+    const VkResult result = 
+    vkQueuePresentKHR(m_rhi.get_device()->get_present_queue().get_handle(), &info);
+    m_aquired = false;
+
+    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
+        m_dirty = true;
+    else if (result != VK_SUCCESS)
+        VK_NO_RESULT_MSG("Present failed");
+
 }   
 
 
@@ -147,29 +180,13 @@ void VulkanSwapchain::create_swapchain(const VulkanDevice& device, const VkSurfa
 
     m_handle = new_handle;
 
-    // if (old_swapchain != VK_NULL_HANDLE)
-    // {
-    //     for (auto view : m_image_views) 
-    //     {
-    //         vkDestroyImageView
-    //         (
-    //             m_rhi.get_device()->get_logical_handle(), 
-    //             view, 
-    //             nullptr
-    //         );
-    //     }
-    //     m_image_views.clear();
-
-    //     vkDestroySwapchainKHR(device.get_logical_handle(), old_swapchain, nullptr);
-    // }
-
-
     vkGetSwapchainImagesKHR(device.get_logical_handle(), m_handle, &img_count, nullptr);
     m_images.resize(img_count);
     vkGetSwapchainImagesKHR(device.get_logical_handle(), m_handle, &img_count, m_images.data());
 
     create_image_views();
 
+    m_dirty = false;
 
 }
 

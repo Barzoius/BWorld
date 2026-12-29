@@ -47,11 +47,12 @@ public:
 
     uint32_t frame_index() { return m_frame_index;};
 
-    VulkanDevice* get_device() const;
+    VulkanDevice*   get_device()   const;
     VulkanInstance* get_instance() const { return m_instance.get();}
 
-    VulkanSemaphore& get_image_acquire_semaphore() const;
-    VulkanFence&      get_present_finished_fence() const;
+    VulkanSemaphore& get_acquire_semaphore()        const;
+    VulkanSemaphore& get_render_semaphore(uint32_t) const;
+    VulkanFence&     get_present_fence()            const;
 
 private:
     bool recreate_swapchain();
@@ -66,7 +67,6 @@ private:
     std::unique_ptr<VulkanSwapchain> m_swapchain;
     std::unique_ptr<VulkanAllocator> m_allocator;
 
-    bool m_swapchain_dirty = false;
 private:
     struct frame_data
     {
@@ -82,7 +82,8 @@ private:
 
     std::vector<std::unique_ptr<VulkanSemaphore>> m_render_finished_smphs;
 
-    uint32_t m_frame_index     = 0;
+    uint32_t m_frame_index = 0;
+    uint32_t m_frame_slot  = 0;
     uint64_t next_signal_value = MAX_FRAMES_IN_FLIGHT + 1;
 
     std::unique_ptr<VulkanSemaphore> m_CG_smph; // cpu-gpu

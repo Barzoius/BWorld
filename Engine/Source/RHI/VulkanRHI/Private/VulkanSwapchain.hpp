@@ -52,8 +52,11 @@ public:
     std::vector<VkImage>     get_images()     const;
     std::vector<VkImageView> get_image_views() const;
 
-    VkSemaphore get_img_acquire_smph() const;
-    VkSemaphore get_render_finshed_smph() const;
+    VkSemaphore get_render_smph() const;
+
+    bool has_image() const { return m_aquired; }
+    bool is_dirty()  const { return m_dirty; }
+    void mark_dirty()      { m_dirty = true; }
 
 private:
     void choose_present_mode();
@@ -76,8 +79,8 @@ private:
 	std::vector<VkImage>     m_images;
     std::vector<VkImageView> m_image_views; 
 
-    std::vector<std::unique_ptr<VulkanSemaphore>> m_img_acquired_smphs;
     std::vector<std::unique_ptr<VulkanSemaphore>> m_render_finished_smphs;
 
-    bool m_swapchain_dirty = false;
+    bool m_aquired = false;
+    bool m_dirty       = false;
 };
