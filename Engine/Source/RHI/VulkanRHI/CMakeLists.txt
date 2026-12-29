@@ -6,7 +6,8 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/VulkanShaders.cmake")
 
 add_library(VulkanRHI STATIC
     Private/VMA/vma.cpp
-    
+
+    Private/VulkanFunctions.cpp
     Private/VulkanRHI.cpp
     Private/VulkanRHIModule.cpp
     Private/VulkanAllocator.cpp
@@ -34,11 +35,6 @@ add_library(VulkanRHI STATIC
     Private/VulkanResources/VulkanImage.cpp
     Private/VulkanResources/VulkanImageView.cpp
     Private/VulkanResources/VulkanSampler.cpp
-
-
-
-
-
     
 )
 
@@ -47,7 +43,8 @@ PRIVATE
     Public
 PRIVATE
     Private
-     ${PROJECT_SOURCE_DIR}/Engine/Source/Platform/Public
+    Private/volk
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Platform/Public
 )
 
 if(WIN32)
@@ -68,8 +65,11 @@ elseif(UNIX AND NOT APPLE)
 endif()
 
 
+
 target_link_libraries(VulkanRHI PRIVATE
     RHI
     Vulkan::Vulkan
+
 )
+
 

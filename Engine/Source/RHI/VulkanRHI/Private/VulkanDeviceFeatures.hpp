@@ -87,6 +87,11 @@ public:
 
     const VkPhysicalDeviceFeatures2& get_enabled() const;
 
+
+    bool is_shader_object_enabled() const;
+    bool is_mesh_shader_enabled() const;
+    bool is_descriptor_heap_enabled() const;
+
 private:
 
     bool has_extension(

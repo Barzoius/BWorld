@@ -4,6 +4,10 @@
 
 #include <vulkan/vulkan.h>
 
+#include <array>
+
+class VulkanDevice;
+
 template<ShaderType>
 struct ShaderStageTraits;
 
@@ -32,6 +36,18 @@ struct ShaderStageTraits<ShaderType::GEOMETRY>
 };
 
 template<>
+struct ShaderStageTraits<ShaderType::TASK>
+{
+    static constexpr VkShaderStageFlagBits flag = VK_SHADER_STAGE_TASK_BIT_EXT;
+};
+
+template<>
+struct ShaderStageTraits<ShaderType::MESH>
+{
+    static constexpr VkShaderStageFlagBits flag = VK_SHADER_STAGE_MESH_BIT_EXT;
+};
+
+template<>
 struct ShaderStageTraits<ShaderType::FRAGMENT>
 {
     static constexpr VkShaderStageFlagBits flag = VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -44,7 +60,19 @@ struct ShaderStageTraits<ShaderType::COMPUTE>
 };
 
 
-class VulkanShader
+class VulkanShader final : public RHIShader
 {
+public:
+    VulkanShader(const VulkanDevice& device,
+                 std::span<const ShaderStageDesc> stages,
+                 const VkShaderDescriptorSetAndBindingMappingInfoEXT* mapping = nullptr);
+    ~VulkanShader() override;
 
+private:
+    void destroy();
+private:
+    static constexpr size_t STAGE_COUNT = static_cast<size_t>(ShaderType::COUNT);
+private:
+    const VulkanDevice&                  m_device;
+    std::array<VkShaderEXT, STAGE_COUNT> m_shaders{};
 };

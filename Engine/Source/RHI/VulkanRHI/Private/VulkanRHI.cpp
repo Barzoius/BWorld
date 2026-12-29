@@ -2,6 +2,7 @@
 
 #include "VulkanInstance.hpp"
 #include "VulkanDevice.hpp"
+#include "VulkanFunctions.hpp"
 #include "VulkanAllocator.hpp"
 #include "VulkanSwapchain.hpp"
 #include "VulkanUtils.hpp"
@@ -20,6 +21,28 @@
 
 
 #include "../../Math/Random.hpp"    
+
+
+#include "VulkanShader.hpp"
+
+std::vector<uint32_t> read_spirv(const std::string& path)
+{
+    std::ifstream file(path, std::ios::ate | std::ios::binary);
+    if (!file)
+        throw std::runtime_error("failed to open " + path);
+
+    const auto size = static_cast<size_t>(file.tellg());
+    if (size == 0 || size % sizeof(uint32_t) != 0)
+        throw std::runtime_error("invalid SPIR-V: " + path);
+
+    std::vector<uint32_t> code(size / sizeof(uint32_t));
+    file.seekg(0);
+    if (!file.read(reinterpret_cast<char*>(code.data()), size))
+        throw std::runtime_error("failed to read " + path);
+    return code;
+}
+
+
 
 
 VulkanRHI::VulkanRHI(const VulkanRHIInitInfo& info)
@@ -58,6 +81,15 @@ void VulkanRHI::initialize()
 
     m_device = std::make_unique<VulkanDevice>(*m_instance);
     m_device->initialize();
+
+    VK::EnabledExtensions ext{};
+    std::string error;
+    if (!VK::load_device_fns(m_device->get_logical_handle(), ext, error))
+         throw std::runtime_error(
+            "Failed to load Vulkan device functions: " + error
+        );
+    else
+        std::cout<<"LOADED\n";
 
     // m_allocator = std::make_unique<VulkanAllocator>();
     // m_allocator -> initialize(*m_device, *m_instance);
@@ -127,8 +159,18 @@ void VulkanRHI::initialize()
         std::unique_ptr<VulkanTextureView> test_view;
         test_view = std::make_unique<VulkanTextureView>(m_device->get_logical_handle(), view_desc);
 
-
     }
+
+
+    const auto vs = read_spirv("Engine/Shaders/color_trig.vert.spv");
+    const auto fs = read_spirv("Engine/Shaders/color_trig.frag.spv");
+
+    const ShaderStageDesc stages[] = {
+        { ShaderType::VERTEX,   vs },
+        { ShaderType::FRAGMENT, fs },
+    };
+
+    VulkanShader meshlet_program(*m_device, stages);
 }
 
 void VulkanRHI::shutdown()

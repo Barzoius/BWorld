@@ -354,3 +354,5 @@ const VkPhysicalDeviceFeatures2& VulkanDeviceFeatures::get_enabled() const
 {
     return m_core.enabled;
 }
+
+
